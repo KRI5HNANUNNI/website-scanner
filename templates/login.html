@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberScan — Authentication</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body { display:flex; align-items:center; justify-content:center; min-height:100vh; height:auto; overflow-y:auto; padding:20px; }
+        .login-card {
+            width: 100%;
+            max-width: 420px;
+            background: rgba(8,14,40,0.72);
+            backdrop-filter: blur(32px) saturate(1.6);
+            -webkit-backdrop-filter: blur(32px) saturate(1.6);
+            border: 1px solid rgba(96,165,250,0.15);
+            border-radius: 24px;
+            padding: 44px 40px;
+            box-shadow: 0 32px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04), inset 0 1px 0 rgba(255,255,255,0.07);
+            position: relative;
+            overflow: hidden;
+            animation: windowIn 0.6s cubic-bezier(0.22,1,0.36,1) both;
+        }
+        /* top glow line */
+        .login-card::before {
+            content:'';
+            position:absolute; top:0; left:10%; right:10%; height:1px;
+            background: linear-gradient(90deg, transparent, rgba(96,165,250,0.6), rgba(167,139,250,0.6), transparent);
+        }
+        /* corner accent */
+        .login-card::after {
+            content:'';
+            position:absolute; top:10px; right:10px;
+            width:60px; height:60px;
+            background: radial-gradient(circle at top right, rgba(167,139,250,0.15), transparent 70%);
+        }
+        .login-logo {
+            width: 64px; height: 64px;
+            background: linear-gradient(135deg, rgba(99,102,241,0.4), rgba(139,92,246,0.4));
+            border: 1px solid rgba(139,92,246,0.5);
+            border-radius: 16px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.6rem; color: #a78bfa;
+            box-shadow: 0 0 30px rgba(139,92,246,0.35), inset 0 0 20px rgba(139,92,246,0.15);
+            margin: 0 auto 20px;
+            position: relative; z-index: 2;
+        }
+        .login-title {
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #fff, #a78bfa);
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+            position: relative; z-index: 2;
+        }
+        .login-sub {
+            text-align: center;
+            font-size: 0.72rem;
+            color: #475569;
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 36px;
+            position: relative; z-index: 2;
+        }
+        .login-field { margin-bottom: 18px; position: relative; z-index: 2; }
+        .login-label {
+            display: block;
+            font-size: 0.65rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .login-input-wrap {
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(0,0,0,0.55);
+            border: 1px solid rgba(96,165,250,0.12);
+            border-radius: 10px;
+            padding: 4px 14px;
+            transition: all 0.25s;
+        }
+        .login-input-wrap:focus-within {
+            border-color: rgba(167,139,250,0.5);
+            box-shadow: 0 0 0 3px rgba(167,139,250,0.1), 0 0 20px rgba(167,139,250,0.15);
+            background: rgba(0,0,0,0.65);
+        }
+        .login-input-wrap i { color: #475569; font-size: 0.9rem; flex-shrink: 0; }
+        .login-input-wrap input {
+            flex: 1; background: transparent; border: none;
+            color: #fff; font-size: 0.92rem;
+            padding: 12px 0; outline: none;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .login-input-wrap input::placeholder { color: rgba(148,163,184,0.35); }
+        .login-btn {
+            width: 100%; height: 50px;
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #a855f7 100%);
+            border: none; border-radius: 10px;
+            color: #fff; font-size: 0.9rem; font-weight: 700;
+            cursor: pointer; letter-spacing: 1.5px; text-transform: uppercase;
+            font-family: 'JetBrains Mono', monospace;
+            transition: all 0.25s;
+            box-shadow: 0 0 28px rgba(124,58,237,0.4), inset 0 1px 0 rgba(255,255,255,0.12);
+            position: relative; z-index: 2;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            margin-top: 8px;
+        }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(124,58,237,0.55), inset 0 1px 0 rgba(255,255,255,0.15); }
+        .login-btn:active { transform: scale(0.99); }
+        {% if error %}
+        .login-error {
+            display: flex; align-items: center; gap: 8px;
+            background: rgba(248,113,113,0.08);
+            border: 1px solid rgba(248,113,113,0.25);
+            border-radius: 8px; padding: 10px 14px;
+            font-size: 0.8rem; color: #f87171;
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 20px; position: relative; z-index: 2;
+        }
+        {% endif %}
+        .login-dots {
+            position: absolute; inset: 0; overflow: hidden; pointer-events: none; border-radius: 24px;
+        }
+        .login-dots span {
+            position: absolute; border-radius: 50%;
+            background: radial-gradient(circle, rgba(167,139,250,0.08), transparent);
+            animation: dot-float linear infinite;
+        }
+        @keyframes dot-float { 0%{transform:translateY(0) scale(1); opacity:0.4} 100%{transform:translateY(-100px) scale(1.5); opacity:0} }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <div class="login-dots">
+            <span style="width:80px;height:80px;bottom:20%;left:5%;animation-duration:6s;"></span>
+            <span style="width:50px;height:50px;bottom:10%;right:10%;animation-duration:8s;animation-delay:2s;"></span>
+            <span style="width:30px;height:30px;bottom:40%;right:5%;animation-duration:5s;animation-delay:1s;"></span>
+        </div>
+
+        <div class="login-logo"><i class="fa-solid fa-shield-halved"></i></div>
+        <div class="login-title">CyberScan Pro</div>
+        <div class="login-sub">Security Operations Platform</div>
+
+        {% if error %}
+        <div class="login-error">
+            <i class="fa-solid fa-circle-exclamation"></i>
+            {{ error }}
+        </div>
+        {% endif %}
+
+        <form method="POST">
+            <div class="login-field">
+                <label class="login-label">Operator ID</label>
+                <div class="login-input-wrap">
+                    <i class="fa-solid fa-user-astronaut"></i>
+                    <input type="text" name="username" placeholder="Username" required autocomplete="off">
+                </div>
+            </div>
+            <div class="login-field">
+                <label class="login-label">Access Key</label>
+                <div class="login-input-wrap">
+                    <i class="fa-solid fa-key"></i>
+                    <input type="password" name="password" placeholder="Password" required>
+                </div>
+            </div>
+            <button type="submit" class="login-btn">
+                <i class="fa-solid fa-fingerprint"></i> Authenticate
+            </button>
+        </form>
+    </div>
+</body>
+</html>

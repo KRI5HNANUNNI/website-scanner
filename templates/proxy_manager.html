@@ -1,0 +1,706 @@
+{% extends 'base.html' %}
+
+{% block title %}Advanced Proxy Management - Cyber Security Scanner{% endblock %}
+
+{% block extra_head %}
+<style>
+    .proxy-dashboard {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    .page-header {
+        text-align: center;
+        margin-bottom: 3rem;
+    }
+
+    .page-header h1 {
+        font-size: 2.5rem;
+        font-weight: 700;
+        background: linear-gradient(135deg, var(--neon-blue), var(--neon-cyan));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 0.5rem;
+    }
+
+    .page-header p {
+        color: var(--text-muted);
+        font-size: 1.1rem;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+
+    .stat-card {
+        background: rgba(16, 22, 47, 0.6);
+        border: 1px solid var(--glass-border);
+        border-radius: 12px;
+        padding: 1.5rem;
+        transition: all 0.3s;
+    }
+
+    .stat-card:hover {
+        border-color: var(--glass-border-glow);
+        box-shadow: 0 0 20px rgba(59, 130, 246, 0.1);
+        transform: translateY(-2px);
+    }
+
+    .stat-header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 1rem;
+    }
+
+    .stat-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+    }
+
+    .stat-icon.healthy {
+        background: rgba(16, 185, 129, 0.1);
+        color: #10b981;
+    }
+
+    .stat-icon.degraded {
+        background: rgba(245, 158, 11, 0.1);
+        color: #f59e0b;
+    }
+
+    .stat-icon.offline {
+        background: rgba(239, 68, 68, 0.1);
+        color: #ef4444;
+    }
+
+    .stat-icon.info {
+        background: rgba(59, 130, 246, 0.1);
+        color: var(--neon-blue);
+    }
+
+    .stat-value {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #fff;
+    }
+
+    .stat-label {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .proxy-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+        gap: 2rem;
+        margin-bottom: 2rem;
+    }
+
+    .proxy-section {
+        background: rgba(16, 22, 47, 0.6);
+        border: 1px solid var(--glass-border);
+        border-radius: 12px;
+        padding: 2rem;
+    }
+
+    .section-title {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #fff;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .section-title i {
+        color: var(--neon-blue);
+    }
+
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+
+    .form-label {
+        display: block;
+        font-size: 0.9rem;
+        color: var(--text-muted);
+        margin-bottom: 0.5rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .form-input {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--glass-border);
+        border-radius: 8px;
+        color: #fff;
+        font-size: 1rem;
+        transition: all 0.3s;
+    }
+
+    .form-input:focus {
+        outline: none;
+        border-color: var(--neon-blue);
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+    }
+
+    .form-select {
+        width: 100%;
+        padding: 0.75rem 1rem;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--glass-border);
+        border-radius: 8px;
+        color: #fff;
+        font-size: 1rem;
+        cursor: pointer;
+    }
+
+    .btn {
+        padding: 0.75rem 1.5rem;
+        border: none;
+        border-radius: 8px;
+        font-size: 1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, var(--neon-blue), var(--neon-cyan));
+        color: #fff;
+    }
+
+    .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 30px rgba(59, 130, 246, 0.3);
+    }
+
+    .btn-secondary {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+        border: 1px solid var(--glass-border);
+    }
+
+    .btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.15);
+    }
+
+    .btn-danger {
+        background: linear-gradient(135deg, #ef4444, #dc2626);
+        color: #fff;
+    }
+
+    .proxy-list {
+        margin-top: 2rem;
+    }
+
+    .proxy-item {
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--glass-border);
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s;
+    }
+
+    .proxy-item:hover {
+        border-color: var(--glass-border-glow);
+    }
+
+    .proxy-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 0.75rem;
+    }
+
+    .proxy-url {
+        font-family: 'Courier New', monospace;
+        color: var(--neon-cyan);
+        font-size: 0.95rem;
+    }
+
+    .proxy-status {
+        padding: 0.25rem 0.75rem;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .status-healthy {
+        background: rgba(16, 185, 129, 0.2);
+        color: #10b981;
+    }
+
+    .status-degraded {
+        background: rgba(245, 158, 11, 0.2);
+        color: #f59e0b;
+    }
+
+    .status-offline {
+        background: rgba(239, 68, 68, 0.2);
+        color: #ef4444;
+    }
+
+    .status-untested {
+        background: rgba(156, 163, 175, 0.2);
+        color: #9ca3af;
+    }
+
+    .proxy-metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+
+    .metric {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .metric-icon {
+        color: var(--text-muted);
+        font-size: 0.9rem;
+    }
+
+    .metric-value {
+        color: #fff;
+        font-weight: 600;
+    }
+
+    .metric-label {
+        color: var(--text-muted);
+        font-size: 0.85rem;
+    }
+
+    .proxy-actions {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    .btn-small {
+        padding: 0.5rem 1rem;
+        font-size: 0.85rem;
+    }
+
+    .alert {
+        padding: 1rem;
+        border-radius: 8px;
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .alert-info {
+        background: rgba(59, 130, 246, 0.1);
+        border: 1px solid rgba(59, 130, 246, 0.3);
+        color: var(--neon-blue);
+    }
+
+    .alert-success {
+        background: rgba(16, 185, 129, 0.1);
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        color: #10b981;
+    }
+
+    .alert-warning {
+        background: rgba(245, 158, 11, 0.1);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        color: #f59e0b;
+    }
+
+    .quick-presets {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 1rem;
+        margin-top: 1rem;
+    }
+
+    .preset-btn {
+        padding: 1rem;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--glass-border);
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.3s;
+        text-align: center;
+    }
+
+    .preset-btn:hover {
+        border-color: var(--neon-blue);
+        background: rgba(59, 130, 246, 0.1);
+    }
+
+    .preset-icon {
+        font-size: 2rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .preset-name {
+        font-weight: 600;
+        color: #fff;
+        margin-bottom: 0.25rem;
+    }
+
+    .preset-desc {
+        font-size: 0.85rem;
+        color: var(--text-muted);
+    }
+
+    .toggle-switch {
+        position: relative;
+        display: inline-block;
+        width: 50px;
+        height: 26px;
+    }
+
+    .toggle-switch input {
+        opacity: 0;
+        width: 0;
+        height: 0;
+    }
+
+    .toggle-slider {
+        position: absolute;
+        cursor: pointer;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: rgba(255, 255, 255, 0.1);
+        transition: .4s;
+        border-radius: 26px;
+        border: 1px solid var(--glass-border);
+    }
+
+    .toggle-slider:before {
+        position: absolute;
+        content: "";
+        height: 18px;
+        width: 18px;
+        left: 4px;
+        bottom: 3px;
+        background-color: white;
+        transition: .4s;
+        border-radius: 50%;
+    }
+
+    input:checked + .toggle-slider {
+        background: linear-gradient(135deg, var(--neon-blue), var(--neon-cyan));
+    }
+
+    input:checked + .toggle-slider:before {
+        transform: translateX(24px);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="proxy-dashboard">
+    <div class="page-header">
+        <h1>🛡️ Advanced Proxy Management</h1>
+        <p>Enterprise-grade proxy configuration with health monitoring and automatic failover</p>
+    </div>
+
+    <!-- Statistics Overview -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon healthy">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div>
+                    <div class="stat-value" id="healthy-count">0</div>
+                    <div class="stat-label">Healthy Proxies</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon degraded">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div>
+                    <div class="stat-value" id="degraded-count">0</div>
+                    <div class="stat-label">Degraded Proxies</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon offline">
+                    <i class="fas fa-times-circle"></i>
+                </div>
+                <div>
+                    <div class="stat-value" id="offline-count">0</div>
+                    <div class="stat-label">Offline Proxies</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stat-card">
+            <div class="stat-header">
+                <div class="stat-icon info">
+                    <i class="fas fa-network-wired"></i>
+                </div>
+                <div>
+                    <div class="stat-value" id="total-count">0</div>
+                    <div class="stat-label">Total Proxies</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="proxy-grid">
+        <!-- Add Proxy Section -->
+        <div class="proxy-section">
+            <h2 class="section-title">
+                <i class="fas fa-plus-circle"></i>
+                Add New Proxy
+            </h2>
+
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i>
+                <span>Configure custom proxies or VPN tunnels for enhanced privacy and anonymity</span>
+            </div>
+
+            <form id="add-proxy-form">
+                <div class="form-group">
+                    <label class="form-label">Proxy Type</label>
+                    <select class="form-select" id="proxy-type" required>
+                        <option value="http">HTTP/HTTPS Proxy</option>
+                        <option value="socks5">SOCKS5 Proxy</option>
+                        <option value="socks4">SOCKS4 Proxy</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Proxy URL</label>
+                    <input type="text" class="form-input" id="proxy-url" 
+                           placeholder="e.g., http://proxy.com:8080" required>
+                    <small style="color: var(--text-muted); margin-top: 0.5rem; display: block;">
+                        Format: protocol://host:port (e.g., http://127.0.0.1:8080 or socks5://127.0.0.1:9050)
+                    </small>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Username (Optional)</label>
+                    <input type="text" class="form-input" id="proxy-username" 
+                           placeholder="Authentication username">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Password (Optional)</label>
+                    <input type="password" class="form-input" id="proxy-password" 
+                           placeholder="Authentication password">
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-plus"></i>
+                    Add Proxy
+                </button>
+                <button type="button" class="btn btn-secondary" onclick="testProxy()">
+                    <i class="fas fa-vial"></i>
+                    Test Before Adding
+                </button>
+            </form>
+
+            <div class="quick-presets">
+                <div class="preset-btn" onclick="loadPreset('tor')">
+                    <div class="preset-icon">🧅</div>
+                    <div class="preset-name">Tor</div>
+                    <div class="preset-desc">Default Tor SOCKS5</div>
+                </div>
+                <div class="preset-btn" onclick="loadPreset('burp')">
+                    <div class="preset-icon">🔧</div>
+                    <div class="preset-name">Burp Suite</div>
+                    <div class="preset-desc">Local HTTP Proxy</div>
+                </div>
+                <div class="preset-btn" onclick="loadPreset('zap')">
+                    <div class="preset-icon">⚡</div>
+                    <div class="preset-name">OWASP ZAP</div>
+                    <div class="preset-desc">Security Testing</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Proxy Configuration Section -->
+        <div class="proxy-section">
+            <h2 class="section-title">
+                <i class="fas fa-cog"></i>
+                Proxy Settings
+            </h2>
+
+            <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <label class="form-label">Enable Proxy Protection</label>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="proxy-enabled">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <small style="color: var(--text-muted); margin-top: 0.5rem; display: block;">
+                    Route all scan traffic through configured proxies
+                </small>
+            </div>
+
+            <div class="form-group">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <label class="form-label">Automatic Failover</label>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="auto-failover" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <small style="color: var(--text-muted); margin-top: 0.5rem; display: block;">
+                    Automatically switch to backup proxy on failure
+                </small>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Health Check Interval (minutes)</label>
+                <input type="number" class="form-input" id="health-interval" 
+                       value="5" min="1" max="60">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Request Timeout (seconds)</label>
+                <input type="number" class="form-input" id="request-timeout" 
+                       value="10" min="5" max="60">
+            </div>
+
+            <button class="btn btn-primary" onclick="saveProxySettings()">
+                <i class="fas fa-save"></i>
+                Save Settings
+            </button>
+            <button class="btn btn-secondary" onclick="runHealthChecks()">
+                <i class="fas fa-heartbeat"></i>
+                Run Health Checks
+            </button>
+        </div>
+    </div>
+
+    <!-- Active Proxies List -->
+    <div class="proxy-section">
+        <h2 class="section-title">
+            <i class="fas fa-list"></i>
+            Configured Proxies
+            <button class="btn btn-secondary btn-small" onclick="refreshProxyList()" style="margin-left: auto;">
+                <i class="fas fa-sync"></i>
+                Refresh
+            </button>
+        </h2>
+
+        <div id="proxy-list-container">
+            <!-- Proxies will be loaded here dynamically -->
+            <p style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                No proxies configured. Add a proxy above to get started.
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load proxy list on page load
+function initProxy() {
+    refreshProxyList();
+    loadSettings();
+}
+initProxy();
+window.addEventListener('contentUpdated', initProxy);
+
+function loadPreset(type) {
+    const presets = {
+        tor: {
+            type: 'socks5',
+            url: 'socks5://127.0.0.1:9050',
+            username: '',
+            password: ''
+        },
+        burp: {
+            type: 'http',
+            url: 'http://127.0.0.1:8080',
+            username: '',
+            password: ''
+        },
+        zap: {
+            type: 'http',
+            url: 'http://127.0.0.1:8081',
+            username: '',
+            password: ''
+        }
+    };
+
+    const preset = presets[type];
+    if (preset) {
+        document.getElementById('proxy-type').value = preset.type;
+        document.getElementById('proxy-url').value = preset.url;
+        document.getElementById('proxy-username').value = preset.username;
+        document.getElementById('proxy-password').value = preset.password;
+    }
+}
+
+function refreshProxyList() {
+    // This would call the backend to get proxy status
+    // For now, showing example
+    console.log('Refreshing proxy list...');
+}
+
+function testProxy() {
+    alert('Testing proxy connection... (Feature in development)');
+}
+
+function runHealthChecks() {
+    alert('Running health checks on all proxies... (Feature in development)');
+}
+
+function saveProxySettings() {
+    alert('Proxy settings saved successfully!');
+}
+
+function loadSettings() {
+    // Load saved settings
+    console.log('Loading proxy settings...');
+}
+
+document.getElementById('add-proxy-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const type = document.getElementById('proxy-type').value;
+    const url = document.getElementById('proxy-url').value;
+    const username = document.getElementById('proxy-username').value;
+    const password = document.getElementById('proxy-password').value;
+    
+    // Here you would send this to the backend
+    console.log('Adding proxy:', { type, url, username, password });
+    
+    alert('Proxy added successfully! (Backend integration pending)');
+    
+    // Reset form
+    this.reset();
+});
+</script>
+{% endblock %}

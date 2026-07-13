@@ -1,0 +1,223 @@
+{% extends 'base.html' %}
+
+{% block title %}Admin Panel Finder - Cyber Security Scanner{% endblock %}
+
+{% block extra_head %}
+<style>
+    .terminal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid rgba(0, 255, 255, 0.2);
+    }
+    .panel-tag {
+        background: rgba(0, 255, 255, 0.1);
+        color: var(--neon-blue);
+        padding: 4px 12px;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-family: var(--font-mono);
+        border: 1px solid var(--neon-blue);
+    }
+    .result-item {
+        padding: 10px;
+        border-left: 3px solid var(--neon-blue);
+        background: rgba(255, 255, 255, 0.03);
+        margin-bottom: 10px;
+        transition: all 0.3s ease;
+    }
+    .result-item:hover {
+        background: rgba(255, 255, 255, 0.07);
+        transform: translateX(5px);
+    }
+    .status-code {
+        font-weight: bold;
+        color: var(--neon-blue);
+    }
+    .status-code.success { color: #10b981; }
+    .status-code.redirect { color: #f59e0b; }
+    .status-code.forbidden { color: var(--neon-danger); }
+</style>
+{% endblock %}
+
+{% block content %}
+    <div class="form-card" style="max-width: 900px; margin: 0 auto;">
+        <div class="panel">
+            <h2 class="panel-title"><i class="fa-solid fa-user-shield" style="color:var(--neon-blue);"></i> Admin Panel Finder</h2>
+            <p style="color: var(--text-muted); margin-bottom: 1.5rem;">Automated discovery of administrative interfaces and login portals.</p>
+            
+            <form id="finderForm" method="POST" style="margin-top: 1.5rem;">
+                <label class="form-label">Target URL (e.g., http://example.com)</label>
+                <div class="input-group" style="padding: 0.5rem; margin-bottom: 15px;">
+                    <i class="fa-solid fa-globe"></i>
+                    <input type="url" id="targetUrl" name="url" placeholder="http://..." required autocomplete="off" value="{{ result.url if result else '' }}">
+                    <button type="submit" class="btn-scan" style="background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);">Scan</button>
+                </div>
+                
+                <div style="display: flex; gap: 15px; flex-wrap: wrap; margin-bottom: 15px;">
+                    <div class="input-group" style="padding: 0.5rem; opacity: 0.8; flex: 1.5; min-width: 250px;">
+                        <i class="fa-solid fa-network-wired"></i>
+                        <input type="text" id="proxyUrl" name="proxy" placeholder="Optional Proxy: http://127.0.0.1:8080" autocomplete="off" style="font-size: 0.9em;">
+                    </div>
+                    
+                    <div class="input-group" style="padding: 0.5rem; opacity: 0.8; flex: 1; min-width: 180px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;">
+                        <i class="fa-solid fa-gears" style="color: var(--neon-blue); margin-right: 8px;"></i>
+                        <select name="method" id="httpMethod" style="background: transparent; border: none; color: #fff; width: 100%; height: 100%; outline: none; font-size: 0.9em; cursor: pointer;">
+                            <option value="GET" style="background: #12131a; color: #fff;" {% if result and result.method == 'GET' %}selected{% endif %}>GET (Standard Probe)</option>
+                            <option value="POST" style="background: #12131a; color: #fff;" {% if result and result.method == 'POST' %}selected{% endif %}>POST (Auth Bypass Probe)</option>
+                            <option value="HEAD" style="background: #12131a; color: #fff;" {% if result and result.method == 'HEAD' %}selected{% endif %}>HEAD (Ultra-Fast Metadata)</option>
+                            <option value="OPTIONS" style="background: #12131a; color: #fff;" {% if result and result.method == 'OPTIONS' %}selected{% endif %}>OPTIONS (Verb Discovery)</option>
+                            <option value="ALL" style="background: #12131a; color: #fff;" {% if result and result.method == 'ALL' %}selected{% endif %}>ALL (Comprehensive Sweep)</option>
+                        </select>
+                    </div>
+
+                    <div class="input-group" style="padding: 0.5rem; opacity: 0.8; flex: 1; min-width: 180px; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px;">
+                        <i class="fa-solid fa-magnifying-glass" style="color: var(--neon-blue); margin-right: 8px;"></i>
+                        <select name="scan_type" id="scanType" style="background: transparent; border: none; color: #fff; width: 100%; height: 100%; outline: none; font-size: 0.9em; cursor: pointer;">
+                            <option value="admin" style="background: #12131a; color: #fff;" {% if result and result.scan_type == 'admin' %}selected{% endif %}>Admin Portals Only</option>
+                            <option value="database" style="background: #12131a; color: #fff;" {% if result and result.scan_type == 'database' %}selected{% endif %}>Database & Backups Only</option>
+                            <option value="both" style="background: #12131a; color: #fff;" {% if result and result.scan_type == 'both' %}selected{% endif %}>Comprehensive Audit (All)</option>
+                        </select>
+                    </div>
+                </div>
+            </form>
+
+            <!-- Live Scanning Animation Overlay -->
+            <div id="liveAnimationOverlay" class="terminal" style="display: none; margin-top: 2rem; border-color: var(--neon-blue); min-height: 250px;">
+                <div class="terminal-header">
+                    <div class="scanning-bar blink">> Initializing Admin Discovery Matrix...</div>
+                    <div class="panel-tag">MODE: AGGRESSIVE</div>
+                </div>
+                <div id="liveLogs" style="margin-top: 10px; font-family: var(--font-mono); font-size: 0.85rem; color: #a1a1aa; display: flex; flex-direction: column; gap: 8px;">
+                    <!-- Logs will be inserted here by JS -->
+                </div>
+            </div>
+
+            {% if result %}
+                <div class="terminal" style="margin-top: 2rem; height: auto; border-color: var(--neon-blue);">
+                    <div class="terminal-header">
+                        <div class="scanning-bar">> Scan Complete for: <span style="color:#fff; margin-left:5px;">{{ result.url }}</span></div>
+                        <div class="panel-tag">STATUS: {{ result.status }}</div>
+                    </div>
+                    
+                    {% if result.original_link %}
+                        <div style="margin-top: 20px; padding: 20px; background: rgba(6, 182, 212, 0.1); border: 2px solid var(--neon-blue); border-radius: 8px;">
+                            <h3 style="color: var(--neon-blue); margin-top: 0;"><i class="fa-solid fa-key"></i> ORIGINAL ENTRY POINT:</h3>
+                            <a href="{{ result.original_link }}" target="_blank" style="color: #fff; font-size: 1.2rem; font-weight: bold; text-decoration: underline; word-break: break-all;">
+                                {{ result.original_link }}
+                            </a>
+                            <p style="margin-top: 10px; font-size: 0.9rem; color: #94a3b8;">This is the primary responsive entry point detected.</p>
+                        </div>
+                    {% else %}
+                        <div class="status-header text-muted" style="margin-top: 20px;">
+                            <i class="fa-solid fa-circle-info"></i> No highly responsive panels or exposed files found.
+                        </div>
+                    {% endif %}
+
+                    <div style="margin-top: 15px; display: flex; flex-direction: column; gap: 10px;">
+                        {% for panel in result.found_panels %}
+                            <div class="result-item" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-left: 3px solid 
+                                {% if panel.risk == 'CRITICAL' %}var(--neon-danger)
+                                {% elif panel.risk == 'HIGH' %}#f59e0b
+                                {% elif panel.risk == 'MEDIUM' %}#eab308
+                                {% else %}var(--neon-blue)
+                                {% endif %};">
+                                <div>
+                                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                                        <span class="term-label" style="color: var(--neon-blue); font-weight: bold;">[{{ panel.method }}]</span>
+                                        <span style="font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; background: rgba(255,255,255,0.08); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.15);">
+                                            {{ panel.category }}
+                                        </span>
+                                        <span style="font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: bold;
+                                            {% if panel.risk == 'CRITICAL' %}background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #ef4444;
+                                            {% elif panel.risk == 'HIGH' %}background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid #f59e0b;
+                                            {% elif panel.risk == 'MEDIUM' %}background: rgba(234, 179, 8, 0.15); color: #fef08a; border: 1px solid #eab308;
+                                            {% else %}background: rgba(6, 182, 212, 0.15); color: #67e8f9; border: 1px solid #06b6d4;
+                                            {% endif %}">
+                                            {{ panel.risk }} RISK
+                                        </span>
+                                    </div>
+                                    <span class="term-label">PATH::</span> 
+                                    <span class="term-val" style="color:#fff; font-family: var(--font-mono); font-size: 0.95rem;">{{ panel.path }}</span>
+                                </div>
+                                <span class="status-code 
+                                    {% if panel.status_code in [200, 204] %}success
+                                    {% elif panel.status_code in [301, 302] %}redirect
+                                    {% elif panel.status_code == 403 %}forbidden
+                                    {% endif %}">
+                                    HTTP {{ panel.status_code }}
+                                </span>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <p style="margin-top: 20px;"><span class="term-label">SUMMARY::</span> <span class="term-val">Tested common admin patterns and found {{ result.count }} results.</span></p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        
+        window.addEventListener("contentUpdated", function() { if(typeof CyberState!=="undefined") CyberState.autoHook(); });
+    </script>
+    <script>
+        var finderForm = document.getElementById('finderForm');
+        if (finderForm) {
+            finderForm.addEventListener('submit', function(e) {
+                var target = document.getElementById('targetUrl').value;
+                if (!target) return;
+
+                this.style.opacity = '0.5';
+                this.style.pointerEvents = 'none';
+                document.getElementById('liveAnimationOverlay').style.display = 'block';
+                
+                var oldResults = document.querySelector('.terminal:not(#liveAnimationOverlay)');
+                if (oldResults) { oldResults.style.display = 'none'; }
+
+                var logsContainer = document.getElementById('liveLogs');
+                
+                var messages = [
+                    "[SYSTEM] Loading admin path dictionary (50+ patterns)...",
+                    "[NETWORK] Establishing stealth connection to: " + target,
+                    "[RECON] Analyzing server headers and CMS signatures...",
+                    "[SCAN] Initiating multithreaded path traversal...",
+                    "[SCAN] Testing WordPress / wp-admin common patterns...",
+                    "[SCAN] Testing Joomla / administrator directory...",
+                    "[SCAN] Testing generic administrative control panels...",
+                    "[SCAN] Checking for sensitive configuration files (.env, .git)...",
+                    "[ANALYSIS] Compiling discovery report..."
+                ];
+
+                var index = 0;
+                function printLog() {
+                    if (index < messages.length) {
+                        var line = document.createElement('div');
+                        line.textContent = messages[index];
+                        
+                        if (messages[index].includes('[SYSTEM]')) {
+                            line.style.color = 'var(--neon-blue)';
+                        } else if (messages[index].includes('[SCAN]')) {
+                            line.style.color = 'var(--neon-purple)';
+                        } else if (messages[index].includes('[NETWORK]')) {
+                            line.style.color = '#a1a1aa';
+                        }
+
+                        logsContainer.appendChild(line);
+                        index++;
+                        setTimeout(printLog, Math.random() * 400 + 300);
+                    } else {
+                        var waitingLine = document.createElement('div');
+                        waitingLine.innerHTML = "<span style='color: var(--neon-blue)'>[WAITING]</span> Finalizing results matrix<span class='blink'>...</span>";
+                        logsContainer.appendChild(waitingLine);
+                    }
+                }
+                setTimeout(printLog, 500);
+            });
+        }
+    </script>
+{% endblock %}

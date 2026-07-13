@@ -1,0 +1,358 @@
+{% extends 'base.html' %}
+{% block title %}XSS Scanner — CyberScan{% endblock %}
+
+{% block content %}
+<style>
+.xss-page { max-width: 900px; margin: 0 auto; }
+.xss-form-group { margin-bottom: 14px; }
+.xss-select {
+    width: 100%;
+    padding: 10px 12px;
+    background: rgba(0,0,0,0.5);
+    color: #e2e8f0;
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    appearance: none;
+}
+.xss-select:focus { border-color: var(--neon-purple); }
+
+/* Result table */
+.xss-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 14px; }
+.xss-table th {
+    padding: 9px 12px;
+    text-align: left;
+    border-bottom: 1px solid rgba(139,92,246,0.3);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    background: rgba(139,92,246,0.06);
+}
+.xss-table td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: top;
+}
+.xss-table tr:hover td { background: rgba(139,92,246,0.04); }
+
+/* Finding cards */
+.xss-finding {
+    margin-bottom: 14px;
+    padding: 14px 16px;
+    border-left: 4px solid var(--neon-danger);
+    background: rgba(239,68,68,0.05);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.xss-finding.medium {
+    border-left-color: var(--neon-warning);
+    background: rgba(245,158,11,0.05);
+}
+.xss-finding-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+}
+.xss-param { color: var(--neon-blue); font-weight: 700; font-family: var(--font-mono); }
+.xss-payload {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--neon-purple);
+    background: rgba(0,0,0,0.4);
+    padding: 4px 8px;
+    border-radius: 4px;
+    word-break: break-all;
+    margin-top: 6px;
+    display: block;
+}
+.xss-context { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; }
+
+.badge-sev-high   { background: rgba(239,68,68,0.2);  color: #ef4444; border: 1px solid rgba(239,68,68,0.4);  padding: 2px 9px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; font-family: var(--font-mono); }
+.badge-sev-medium { background: rgba(245,158,11,0.2); color: #f59e0b; border: 1px solid rgba(245,158,11,0.4); padding: 2px 9px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; font-family: var(--font-mono); }
+.badge-cat        { background: rgba(139,92,246,0.15); color: var(--neon-purple); border: 1px solid rgba(139,92,246,0.3); padding: 2px 9px; border-radius: 4px; font-size: 0.7rem; font-family: var(--font-mono); }
+
+.vuln-summary-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 10px 14px;
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.2);
+    border-radius: var(--radius-sm);
+    margin-bottom: 16px;
+}
+.safe-bar {
+    background: rgba(16,185,129,0.06);
+    border: 1px solid rgba(16,185,129,0.2);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    color: var(--neon-success);
+    font-family: var(--font-mono);
+    font-size: 0.88rem;
+    margin-bottom: 14px;
+}
+</style>
+
+<div class="xss-page">
+    <div class="panel">
+        <h2 class="panel-title">
+            <i class="fa-solid fa-spider" style="color:var(--neon-purple);"></i>
+            XSS Scanner — Cross-Site Scripting
+        </h2>
+
+        <form id="xssForm" method="POST" style="margin-top:1.5rem;">
+
+            <!-- URL -->
+            <div class="xss-form-group">
+                <label class="form-label">Target URL <span style="color:var(--text-muted); font-weight:400;">(include ?param=value for GET, or use POST body below)</span></label>
+                <div class="input-group">
+                    <i class="fa-solid fa-code" style="color:var(--neon-purple);"></i>
+                    <input type="url" id="targetUrl" name="url"
+                        placeholder="http://target.com/search?q=hello"
+                        required autocomplete="off"
+                        value="{{ result.url if result else '' }}"
+                        style="font-size:0.95rem;">
+                </div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:14px;">
+                <!-- Scan Type -->
+                <div>
+                    <label class="form-label">Scan Type</label>
+                    <select name="scan_type" class="xss-select">
+                        <option value="Target">Targeted URL Fuzzing</option>
+                        <option value="Crawl">Auto Crawl & Map Forms</option>
+                    </select>
+                </div>
+                <!-- Method -->
+                <div>
+                    <label class="form-label">HTTP Method</label>
+                    <select name="method" class="xss-select">
+                        <option value="GET">GET — Query Parameters</option>
+                        <option value="POST">POST — Form Body</option>
+                    </select>
+                </div>
+                <!-- Category -->
+                <div>
+                    <label class="form-label">Payload Category</label>
+                    <select name="category" class="xss-select">
+                        <option value="Basic">Basic XSS</option>
+                        <option value="Polyglot">Polyglots</option>
+                        <option value="WAF_Evasion">WAF Evasion</option>
+                        <option value="Attribute">Attribute Injection</option>
+                        <option value="DOM">DOM-based</option>
+                        <option value="All" selected>All Payloads</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- POST body -->
+            <div class="xss-form-group">
+                <label class="form-label">POST Body <span style="color:var(--text-muted); font-weight:400;">(only when POST selected — e.g. username=admin&search=hello)</span></label>
+                <div class="input-group">
+                    <i class="fa-solid fa-align-left"></i>
+                    <input type="text" name="post_data" placeholder="param1=val1&param2=val2" autocomplete="off">
+                </div>
+            </div>
+
+            <!-- Specific param -->
+            <div class="xss-form-group">
+                <label class="form-label">Specific Parameter <span style="color:var(--text-muted); font-weight:400;">(optional — leave blank to test all)</span></label>
+                <div class="input-group">
+                    <i class="fa-solid fa-crosshairs"></i>
+                    <input type="text" name="param" placeholder="e.g. search" autocomplete="off">
+                </div>
+            </div>
+
+            <button type="submit" class="btn-scan"
+                style="width:100%; height:48px; background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); font-size:0.95rem; letter-spacing:1.5px;">
+                <i class="fa-solid fa-syringe"></i> Launch XSS Attack Matrix
+            </button>
+        </form>
+
+        <!-- Live terminal overlay -->
+        <div id="liveOverlay" class="terminal" style="display:none; margin-top:1.5rem; min-height:200px; border-color:var(--neon-purple);">
+            <div class="scanning-bar blink">
+                <i class="fa-solid fa-spider" style="margin-right:8px; color:var(--neon-purple);"></i>
+                INJECTING XSS PAYLOADS...
+            </div>
+            <div id="liveLogs" style="margin-top:10px; display:flex; flex-direction:column; gap:7px; font-size:0.82rem; color:#a1a1aa;"></div>
+        </div>
+
+        <!-- Results -->
+        {% if result %}
+        <div class="terminal" style="margin-top:1.5rem; height:auto; min-height:unset;">
+
+            <!-- Print button -->
+            <div style="display:flex; justify-content:flex-end; margin-bottom:12px; gap:8px;">
+                <button class="btn-print" onclick="window.print()">
+                    <i class="fa-solid fa-print"></i> Print Report
+                </button>
+            </div>
+
+            <div class="scanning-bar">
+                > Target: <span style="color:#fff; margin-left:6px;">{{ result.url }}</span>
+            </div>
+
+            {% if result.vulnerable %}
+                <!-- Summary bar -->
+                <div class="vuln-summary-bar">
+                    <i class="fa-solid fa-skull-crossbones" style="color:var(--neon-danger); font-size:1.2rem;"></i>
+                    <span style="color:var(--neon-danger); font-weight:700; font-size:1rem; font-family:var(--font-mono);">
+                        {{ result.results | length }} XSS INJECTION POINT{{ 'S' if result.results|length != 1 else '' }} CONFIRMED
+                    </span>
+                    {% set high_count = result.results | selectattr('severity','equalto','HIGH') | list | length %}
+                    {% set med_count  = result.results | selectattr('severity','equalto','MEDIUM') | list | length %}
+                    {% if high_count %}
+                    <span class="badge-sev-high">{{ high_count }} HIGH</span>
+                    {% endif %}
+                    {% if med_count %}
+                    <span class="badge-sev-medium">{{ med_count }} MEDIUM</span>
+                    {% endif %}
+                </div>
+
+                <!-- Summary table -->
+                <table class="xss-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Parameter</th>
+                            <th>Category</th>
+                            <th>Payload</th>
+                            <th>Reflection Context</th>
+                            <th>Severity</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in result.results %}
+                        <tr>
+                            <td style="color:var(--text-muted);">{{ loop.index }}</td>
+                            <td class="xss-param">{{ r.parameter }}</td>
+                            <td><span class="badge-cat">{{ r.category or 'Unknown' }}</span></td>
+                            <td style="font-family:var(--font-mono); font-size:0.76rem; color:var(--neon-purple); word-break:break-all; max-width:200px;">{{ r.payload }}</td>
+                            <td style="color:#94a3b8; font-size:0.76rem;">{{ r.context or r.evidence or '—' }}</td>
+                            <td>
+                                {% if r.severity == 'HIGH' %}
+                                <span class="badge-sev-high">HIGH</span>
+                                {% else %}
+                                <span class="badge-sev-medium">MEDIUM</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+                <!-- Detail cards -->
+                <div style="margin-top:20px;">
+                    <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); font-family:var(--font-mono); margin-bottom:12px;">
+                        Detailed Findings
+                    </div>
+                    {% for r in result.results %}
+                    <div class="xss-finding {% if r.severity != 'HIGH' %}medium{% endif %}">
+                        <div class="xss-finding-header">
+                            <div>
+                                <span class="xss-param">
+                                    <i class="fa-solid fa-triangle-exclamation"></i>
+                                    Parameter: {{ r.parameter }}
+                                </span>
+                                {% if r.target_url %}
+                                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:3px; word-break:break-all;">{{ r.target_url }}</div>
+                                {% endif %}
+                            </div>
+                            <div style="display:flex; gap:6px; flex-shrink:0;">
+                                <span class="badge-cat">{{ r.category or 'Unknown' }}</span>
+                                {% if r.severity == 'HIGH' %}<span class="badge-sev-high">HIGH</span>{% else %}<span class="badge-sev-medium">MEDIUM</span>{% endif %}
+                            </div>
+                        </div>
+                        <code class="xss-payload">{{ r.payload }}</code>
+                        <div class="xss-context">
+                            <i class="fa-solid fa-circle-info" style="margin-right:4px;"></i>
+                            {{ r.context or r.evidence or 'Payload reflected in response' }}
+                        </div>
+                        {% if r.method %}
+                        <div style="font-size:0.7rem; color:#475569; margin-top:4px; font-family:var(--font-mono);">
+                            Method: {{ r.method }} | Status: {{ r.status_code or '—' }}
+                        </div>
+                        {% endif %}
+                        <div style="margin-top:10px; padding:8px 10px; background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.15); border-radius:4px; font-size:0.78rem; color:#10b981; line-height:1.5;">
+                            <strong>✅ Fix:</strong> HTML-encode all output from <code style="color:inherit;">{{ r.parameter }}</code>.
+                            Use <code style="color:inherit;">htmlspecialchars()</code> (PHP) / <code style="color:inherit;">escape()</code> (Python) / React's JSX auto-escaping.
+                            Add <code style="color:inherit;">Content-Security-Policy: default-src 'self'</code> header.
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+            {% else %}
+                <div class="safe-bar">
+                    <i class="fa-solid fa-shield-check" style="margin-right:8px;"></i>
+                    No XSS vulnerabilities detected for tested parameters.
+                    <span style="color:var(--text-muted); font-size:0.78rem; margin-left:8px;">{{ result.details }}</span>
+                </div>
+            {% endif %}
+
+            <p style="margin-top:14px; font-size:0.8rem;">
+                <span class="term-label">SCAN_DETAILS::</span>
+                <span class="term-val">{{ result.details }}</span>
+            </p>
+
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const xssForm = document.getElementById('xssForm');
+if (xssForm) {
+    xssForm.addEventListener('submit', function(e) {
+        const url = document.getElementById('targetUrl').value;
+        if (!url) return;
+
+        this.style.opacity = '0.5';
+        this.style.pointerEvents = 'none';
+
+        const overlay = document.getElementById('liveOverlay');
+        overlay.style.display = 'block';
+
+        const oldResults = document.querySelector('.terminal:not(#liveOverlay)');
+        if (oldResults) oldResults.style.display = 'none';
+
+        const logs = document.getElementById('liveLogs');
+        const messages = [
+            { text: "[INIT] XSS Engine v4.0 — loading payload matrix...", color: "var(--neon-blue)" },
+            { text: "[PARSE] Discovering injectable parameters...", color: "#a1a1aa" },
+            { text: "[FUZZ] Launching Basic + WAF Evasion + Polyglot matrices...", color: "var(--neon-purple)" },
+            { text: "[PROBE] Injecting into discovered input vectors...", color: "#a1a1aa" },
+            { text: "[ANALYSE] Inspecting DOM reflection sinks and encoding...", color: "var(--neon-cyan)" },
+            { text: "[WAIT] Awaiting server responses...", color: "#a1a1aa" },
+        ];
+
+        let i = 0;
+        function addLog() {
+            if (i < messages.length) {
+                const div = document.createElement('div');
+                div.textContent = messages[i].text;
+                div.style.color = messages[i].color;
+                logs.appendChild(div);
+                i++;
+                setTimeout(addLog, 350 + Math.random() * 500);
+            }
+        }
+        setTimeout(addLog, 300);
+    });
+}
+window.addEventListener("contentUpdated", function() {
+    if (typeof CyberState !== "undefined") CyberState.autoHook();
+});
+</script>
+{% endblock %}

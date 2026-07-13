@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+
+{% block title %}Phishing Analyzer - Cyber Security Scanner{% endblock %}
+
+{% block content %}
+    <div class="form-card" style="max-width: 800px; margin: 0 auto;">
+        <div class="panel">
+            <h2 class="panel-title"><i class="fa-solid fa-fish-fins"></i> Heuristic Threat Detection System</h2>
+            
+            <form id="scanForm" method="POST" style="margin-top: 1.5rem;">
+                <label class="form-label">Target URL for Analysis</label>
+                <div class="input-group" style="padding: 0.5rem; margin-bottom: 15px;">
+                    <i class="fa-solid fa-crosshairs"></i>
+                    <input type="url" id="targetUrl" name="url" placeholder="https://..." required autocomplete="off">
+                    <button type="submit" class="btn-scan">Analyze</button>
+                </div>
+                <div class="input-group" style="padding: 0.5rem; opacity: 0.8; max-width: 400px;">
+                    <i class="fa-solid fa-network-wired"></i>
+                    <input type="text" id="proxyUrl" name="proxy" placeholder="Optional Proxy: http://127.0.0.1:8080" autocomplete="off" style="font-size: 0.9em;">
+                </div>
+            </form>
+
+            <!-- Live Scanning Animation Overlay -->
+            <div id="liveAnimationOverlay" class="terminal" style="display: none; margin-top: 1rem; border-color: var(--neon-blue); min-height: 150px;">
+                <div class="scanning-bar blink">> Initiating heuristic phishing analysis...</div>
+                <div id="liveLogs" style="margin-top: 10px; font-family: var(--font-mono); font-size: 0.8rem; color: #a1a1aa; display: flex; flex-direction: column; gap: 6px;">
+                    <!-- Logs will be inserted here by JS -->
+                </div>
+            </div>
+
+            {% if result %}
+                <button class="btn-print" onclick="window.print()"><i class="fa-solid fa-print"></i> Print Report</button>
+                <div class="terminal" style="margin-top: 2rem; height: auto;">
+                    <div class="scanning-bar">> Target locked: <span style="color:#fff; margin-left:5px;">{{ result.url }}</span></div>
+                    
+                    {% set status_class = 'text-success' if result.status == 'Safe URL' else 'text-purple' if result.status == 'Possible Phishing Website' else 'text-danger' %}
+                    <div class="status-header {{ status_class }}" style="margin-top: 15px; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; border-bottom: 1px dashed rgba(255,255,255,0.1); padding-bottom: 15px; margin-bottom: 15px;">
+                        <i class="fa-solid {% if result.status == 'Safe URL' %}fa-shield-check{% elif result.status == 'Possible Phishing Website' %}fa-triangle-exclamation{% else %}fa-skull-crossbones{% endif %}"></i>
+                        [ STATUS: {{ result.status | upper }} ]
+                    </div>
+
+                    <p><span class="term-label">HOSTNAME::</span> <span class="term-val">{{ result.hostname }}</span></p>
+                    <p><span class="term-label">THREAT_SCORE::</span> <span class="term-val">{{ result.score }} / 10</span></p>
+                    <p><span class="term-label">DOMAIN_AGE::</span> <span class="term-val">{{ result.domain_age }}</span></p>
+                    
+                    <div style="margin-top: 15px; font-size: 0.9rem; color: #94a3b8;">
+                        > Heuristics Analyzed: URL Length, Subdomain Depth, Suspicious Keywords, IP Hostname Check, WHOIS Domain Age Registration.
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        
+        window.addEventListener("contentUpdated", function() { if(typeof CyberState!=="undefined") CyberState.autoHook(); });
+    </script>
+    <script>
+        var scanForm = document.getElementById('scanForm');
+        if (scanForm) {
+            scanForm.addEventListener('submit', function(e) {
+                var target = document.getElementById('targetUrl').value;
+                if (!target) return;
+
+                this.style.opacity = '0.5';
+                this.style.pointerEvents = 'none';
+                document.getElementById('liveAnimationOverlay').style.display = 'block';
+
+                var oldResults = document.querySelector('.terminal:not(#liveAnimationOverlay)');
+                if (oldResults) { oldResults.style.display = 'none'; }
+
+                var logsContainer = document.getElementById('liveLogs');
+                
+                var messages = [
+                    "[SYSTEM] Initializing phishing heuristics engine for: " + target,
+                    "[DNS] Fetching historical domain WHOIS records...",
+                    "[ANALYSIS] Calculating domain age and registration anomalies...",
+                    "[HEURISTICS] Checking for suspicious subdomains and hyphens...",
+                    "[CONTENT] Scanning URL payload for deceitful framing terminology..."
+                ];
+
+                var index = 0;
+                function printLog() {
+                    if (index < messages.length) {
+                        var line = document.createElement('div');
+                        line.textContent = messages[index];
+                        logsContainer.appendChild(line);
+                        index++;
+                        setTimeout(printLog, Math.random() * 800 + 400);
+                    } else {
+                        var waitingLine = document.createElement('div');
+                        waitingLine.innerHTML = "<span style='color: var(--neon-blue)'>[AWAIT]</span> Finalizing threat score calculation<span class='blink'>...</span>";
+                        logsContainer.appendChild(waitingLine);
+                    }
+                }
+                setTimeout(printLog, 500);
+            });
+        }
+    </script>
+{% endblock %}

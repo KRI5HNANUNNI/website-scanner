@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+
+{% block title %}System Reviews - Cyber Security Scanner{% endblock %}
+
+{% block extra_head %}
+    <style>
+        .star-widget { display: flex; font-size: 1.5rem; color: rgba(255,255,255,0.2); gap: 5px; cursor: pointer; margin-bottom: 20px;}
+        .star-widget .active { color: #facc15; filter: drop-shadow(0 0 5px rgba(250,204,21,0.5)); }
+        
+        .review-card {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            position: relative;
+        }
+        .review-card::before {
+            content:''; position:absolute; left:0; top:0; bottom:0; width:4px;
+            background: var(--neon-blue); border-top-left-radius: 8px; border-bottom-left-radius: 8px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; gap: 2rem;">
+        
+        <div class="panel">
+            <h2 class="panel-title"><i class="fa-solid fa-comment-medical"></i> Submit Evaluation</h2>
+            <form method="POST">
+                <label class="form-label">Agent Alias</label>
+                <input type="text" name="name" class="input-field" placeholder="Ident..." required autocomplete="off">
+
+                <label class="form-label">Effectiveness Rating</label>
+                <div class="star-widget" id="starsWidget">
+                    <i class="fa-solid fa-star active" onclick="setR(1)"></i>
+                    <i class="fa-solid fa-star active" onclick="setR(2)"></i>
+                    <i class="fa-solid fa-star active" onclick="setR(3)"></i>
+                    <i class="fa-solid fa-star active" onclick="setR(4)"></i>
+                    <i class="fa-solid fa-star active" onclick="setR(5)"></i>
+                </div>
+                <input type="hidden" name="rating" id="ratingInput" value="5">
+
+                <label class="form-label">System Logs / Comments</label>
+                <textarea name="comment" class="input-field" style="height: 100px; resize: vertical;" placeholder="Transmit feedback..." required></textarea>
+
+                <button type="submit" class="btn-scan" style="width: 100%;">Transmit to Database</button>
+            </form>
+        </div>
+
+        <div class="panel" style="overflow-y: auto; max-height: 500px;">
+            <h2 class="panel-title"><i class="fa-solid fa-server"></i> Feedback Database Feed</h2>
+            {% if reviews %}
+                {% for r in reviews %}
+                <div class="review-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 0.5rem; margin-bottom: 1rem;">
+                        <strong style="color: #fff;"><i class="fa-solid fa-user-ninja" style="color:var(--text-muted); margin-right:5px;"></i> {{ r[1] }}</strong>
+                        <div style="color: #facc15; font-size: 0.8rem; filter: drop-shadow(0 0 2px rgba(250,204,21,0.5));">
+                            {% for i in range(r[2]|int) %}<i class="fa-solid fa-star"></i>{% endfor %}
+                        </div>
+                    </div>
+                    <div style="color: #cbd5e1; font-size: 0.95rem; line-height: 1.5;">{{ r[3] }}</div>
+                    <div style="text-align: right; margin-top: 10px;">
+                        <span style="font-family: var(--font-mono); color: var(--text-muted); font-size: 0.75rem;">LOG: {{ r[4] }}</span>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="terminal" style="display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.1); font-size:1.1rem; height: 100px;">
+                    [ NO FEEDBACK LOGGED ]
+                </div>
+            {% endif %}
+        </div>
+
+    </div>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script>
+        function setR(val) {
+            document.getElementById("ratingInput").value = val;
+            let stars = document.getElementById("starsWidget").children;
+            for(let i=0; i<stars.length; i++) {
+                if(i < val) stars[i].classList.add("active");
+                else stars[i].classList.remove("active");
+            }
+        }
+    </script>
+{% endblock %}

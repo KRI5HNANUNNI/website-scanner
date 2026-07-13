@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}Subdomain Takeover - Cyber Security Scanner{% endblock %}
+{% block content %}
+<div class="form-card" style="max-width: 800px; margin: 0 auto;">
+    <div class="panel">
+        <h2 class="panel-title"><i class="fa-solid fa-globe" style="color:var(--neon-green);"></i> Subdomain Takeover Analyzer</h2>
+        
+        <form method="POST" style="margin-top: 1.5rem;">
+            <label class="form-label">Target Root Domain (e.g., target.com)</label>
+            <div class="input-group" style="padding: 0.5rem; margin-bottom: 15px;">
+                <i class="fa-solid fa-layer-group"></i>
+                <input type="text" name="domain" placeholder="target.com" required autocomplete="off" value="{{ result.domain if result else '' }}">
+                <button type="submit" class="btn-scan" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">Check CNAMEs</button>
+            </div>
+        </form>
+
+        {% if result %}
+            <div class="terminal" style="margin-top: 2rem; height: auto;">
+                <div class="scanning-bar">> Found {{ result.count }} vulnerable dangling subdomains.</div>
+                
+                {% if result.count > 0 %}
+                <table style="width:100%; border-collapse: collapse; margin-top:15px; text-align: left;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid var(--neon-purple);">
+                            <th style="padding:10px;">Subdomain</th>
+                            <th>CNAME Record</th>
+                            <th>Cloud Provider</th>
+                            <th>Threat Level</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in result.vulns %}
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                            <td style="padding:10px; color:var(--neon-blue);">{{ v.subdomain }}</td>
+                            <td>{{ v.cname }}</td>
+                            <td>{{ v.service | capitalize }}</td>
+                            <td style="color:var(--neon-danger); font-weight:bold;">{{ v.status }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p style="color:var(--neon-green); margin-top:10px;">No typical subdomain takeover vectors detected for basic subdomains.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% block extra_scripts %}
+<script>
+
+window.addEventListener('contentUpdated', function() { if(typeof CyberState !== 'undefined') CyberState.autoHook(); });
+</script>
+{% endblock %}
+{% endblock %}

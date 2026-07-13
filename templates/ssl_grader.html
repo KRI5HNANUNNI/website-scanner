@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}SSL Grader - Cyber Security Scanner{% endblock %}
+{% block content %}
+<div class="form-card" style="max-width: 800px; margin: 0 auto;">
+    <div class="panel">
+        <h2 class="panel-title"><i class="fa-solid fa-lock" style="color:var(--neon-purple);"></i> Deep SSL/TLS Cryptography Grader</h2>
+        
+        <form method="POST" style="margin-top: 1.5rem;">
+            <label class="form-label">Target Hostname (e.g., target.com)</label>
+            <div class="input-group" style="padding: 0.5rem; margin-bottom: 15px;">
+                <i class="fa-solid fa-server"></i>
+                <input type="text" name="hostname" placeholder="target.com" required autocomplete="off" value="{{ result.hostname if result else '' }}">
+                <button type="submit" class="btn-scan" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);">Analyze Cryptography</button>
+            </div>
+        </form>
+
+        {% if result %}
+            <div class="terminal" style="margin-top: 2rem; height: auto;">
+                <div class="scanning-bar">> Cryptographic analysis complete for {{ result.hostname }}.</div>
+                
+                <div style="margin-top: 20px; display:flex; gap: 20px;">
+                    <div style="flex: 1; text-align: center; border: 1px solid var(--neon-purple); padding: 20px; display: flex; flex-direction: column; justify-content: center; align-items: center;">
+                        <h3 style="color:#aaa; margin:0; font-size:1rem;">Overall Grade</h3>
+                        <div style="font-size: 5rem; font-weight: bold; line-height: 1; margin: 10px 0; color: {% if result.grader.grade == 'A' %}var(--neon-green){% elif result.grader.grade == 'B' %}var(--neon-blue){% elif result.grader.grade == 'C' %}#eab308{% else %}var(--neon-danger){% endif %};">
+                            {{ result.grader.grade }}
+                        </div>
+                    </div>
+                    <div style="flex: 2;">
+                        <table style="width:100%; border-collapse: collapse; text-align: left;">
+                            <tbody>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                                    <th style="padding:10px; color:var(--neon-purple);">Connection</th>
+                                    <td style="color:{% if result.grader.connected %}#10b981{% else %}#ef4444{% endif %};">{{ 'Successful' if result.grader.connected else 'Failed' }}</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                                    <th style="padding:10px; color:var(--neon-purple);">TLS Protocol</th>
+                                    <td style="color:#fff;">{{ result.grader.tls_version }}</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                                    <th style="padding:10px; color:var(--neon-purple);">Cipher Suite</th>
+                                    <td style="color:#fff; font-family:var(--font-mono); font-size:0.9em;">{{ result.grader.cipher }}</td>
+                                </tr>
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                                    <th style="padding:10px; color:var(--neon-purple);">Cert Expiry</th>
+                                    <td style="color:#fff;">{{ result.grader.cert_expiry }}</td>
+                                </tr>
+                                <tr>
+                                    <th style="padding:10px; color:var(--neon-purple);">Cert Validated natively?</th>
+                                    <td style="color:{% if result.grader.cert_valid == True %}#10b981{% else %}#ef4444{% endif %};">{{ result.grader.cert_valid }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {% if result.grader.warnings %}
+                    <div style="margin-top: 20px; border-left: 4px solid var(--neon-danger); padding-left: 15px;">
+                        <h4 style="color:var(--neon-danger); margin-top:0;">Cryptographic Warnings</h4>
+                        <ul style="color:#eab308; padding-left:20px; font-family:var(--font-mono); font-size:0.9rem;">
+                            {% for w in result.grader.warnings %}
+                            <li>{{ w }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% else %}
+                    <p style="color:var(--neon-green); margin-top:20px;">[OK] No major cryptographic vulnerabilities detected.</p>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% block extra_scripts %}
+<script>
+
+window.addEventListener('contentUpdated', function() { if(typeof CyberState !== 'undefined') CyberState.autoHook(); });
+</script>
+{% endblock %}
+{% endblock %}

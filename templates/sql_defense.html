@@ -1,0 +1,240 @@
+{% extends 'base.html' %}
+
+{% block title %}SQL Injection Defense{% endblock %}
+
+{% block extra_head %}
+<style>
+    .def-card {
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+
+    .def-panel {
+        background: rgba(0, 0, 0, 0.35);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        padding: 18px;
+    }
+
+    .def-panel h2 {
+        margin: 0 0 10px 0;
+        color: var(--neon-blue);
+        font-size: 1.1rem;
+    }
+
+    .def-panel h3 {
+        margin: 18px 0 8px 0;
+        color: #e2e8f0;
+        font-size: 0.95rem;
+        border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
+        padding-bottom: 8px;
+    }
+
+    .def-panel ul {
+        margin: 0;
+        padding-left: 18px;
+        color: #cbd5e1;
+        line-height: 1.7;
+        font-size: 0.92rem;
+    }
+
+    .def-note {
+        color: #94a3b8;
+        font-size: 0.9rem;
+        line-height: 1.6;
+    }
+
+    .def-code {
+        background: rgba(0, 0, 0, 0.75);
+        border: 1px solid rgba(99, 179, 255, 0.25);
+        border-radius: 10px;
+        padding: 12px;
+        overflow-x: auto;
+        color: #e5e7eb;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        white-space: pre;
+    }
+
+    .analyzer-wrap {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+        .analyzer-wrap {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .analyzer-ta {
+        width: 100%;
+        min-height: 180px;
+        resize: vertical;
+        background: rgba(0, 0, 0, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        padding: 10px;
+        color: #e2e8f0;
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+    }
+
+    .analyzer-out {
+        background: rgba(0, 0, 0, 0.75);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        padding: 10px;
+        color: #cbd5e1;
+        font-size: 0.9rem;
+        line-height: 1.6;
+        overflow-x: auto;
+    }
+
+    .pill {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        margin-right: 6px;
+    }
+
+    .pill-bad {
+        color: #fecaca;
+        border-color: rgba(239, 68, 68, 0.4);
+        background: rgba(239, 68, 68, 0.08);
+    }
+
+    .pill-good {
+        color: #bbf7d0;
+        border-color: rgba(34, 197, 94, 0.35);
+        background: rgba(34, 197, 94, 0.08);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="def-card">
+    <div class="def-panel">
+        <h2><i class="fa-solid fa-shield-halved" style="color:var(--neon-blue);"></i> SQL Injection Defense</h2>
+        <div class="def-note">
+            This page is intentionally defensive: it helps you harden your application against SQL injection by using
+            safer query patterns, validating inputs, and avoiding error leaks.
+        </div>
+
+        <h3>Quick checklist</h3>
+        <ul>
+            <li><span class="pill pill-good">Do</span> Use parameterized queries / prepared statements (never string concatenation).</li>
+            <li><span class="pill pill-good">Do</span> Prefer an ORM (e.g., SQLAlchemy) when possible.</li>
+            <li><span class="pill pill-good">Do</span> Validate and normalize input (type checks, allow-lists for enums, length limits).</li>
+            <li><span class="pill pill-good">Do</span> Use least-privilege DB users (read-only where possible).</li>
+            <li><span class="pill pill-bad">Avoid</span> Building SQL with <code>f""</code>, <code>.format()</code>, <code>%</code>, or <code>"..."+user</code>.</li>
+            <li><span class="pill pill-bad">Avoid</span> Returning raw DB errors to users (disable debug, sanitize error pages).</li>
+        </ul>
+
+        <h3>Safe examples (Python sqlite3)</h3>
+        <pre class="def-code"># ✅ Good: parameterized query
+cursor.execute("SELECT * FROM users WHERE id = ?", (user_id,))
+
+# ❌ Bad: string concatenation (SQL injection risk)
+cursor.execute("SELECT * FROM users WHERE id = " + user_id)
+
+# ❌ Bad: f-string formatting (SQL injection risk)
+cursor.execute(f"SELECT * FROM users WHERE username = '{username}'")</pre>
+
+        <h3>Safe examples (SQLAlchemy ORM)</h3>
+        <pre class="def-code"># ✅ Good: ORM parameterization is handled for you
+user = db.session.query(User).filter(User.username == username).first()
+
+# ✅ Good: text() with bound parameters (if you need raw SQL)
+from sqlalchemy import text
+row = db.session.execute(text("SELECT * FROM users WHERE id = :id"), {"id": user_id}).first()</pre>
+
+        <h3>Paste-a-snippet analyzer (local, client-side)</h3>
+        <div class="def-note" style="margin-bottom:10px;">
+            Paste your code/query snippet below. This checks for common risky patterns and suggests safer alternatives.
+            (No server-side upload; analysis runs in your browser.)
+        </div>
+
+        <div class="analyzer-wrap">
+            <div>
+                <textarea id="snippetInput" class="analyzer-ta" placeholder="Paste Python code or SQL here..."></textarea>
+                <div style="display:flex; gap:10px; margin-top:10px;">
+                    <button type="button" class="btn-scan" onclick="analyzeSnippet()"
+                        style="flex:1; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);">Analyze</button>
+                    <button type="button" class="btn-scan" onclick="clearSnippet()"
+                        style="flex:0.7; background: rgba(239,68,68,0.35); border: 1px solid rgba(239,68,68,0.35);">Clear</button>
+                </div>
+            </div>
+            <div class="analyzer-out" id="snippetOutput">
+                <div style="color:#94a3b8;">Results will appear here.</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function clearSnippet() {
+        document.getElementById('snippetInput').value = '';
+        document.getElementById('snippetOutput').innerHTML = '<div style="color:#94a3b8;">Results will appear here.</div>';
+    }
+
+    function analyzeSnippet() {
+        var s = (document.getElementById('snippetInput').value || '').trim();
+        var out = document.getElementById('snippetOutput');
+        if (!s) {
+            out.innerHTML = '<div style="color:#fbbf24;">Paste a snippet first.</div>';
+            return;
+        }
+
+        var findings = [];
+
+        function add(sev, title, details) {
+            findings.push({ sev: sev, title: title, details: details });
+        }
+
+        var upper = s.toUpperCase();
+
+        // Heuristics for risky construction patterns
+        if (s.includes('execute(f"') || s.includes("execute(f'") || s.match(/execute\\(\\s*f[\"']/)) {
+            add("HIGH", "f-string used in execute()", "Use bound parameters: execute(\"... WHERE x=?\", (value,))");
+        }
+        if (s.includes('.format(') && upper.includes('SELECT')) {
+            add("HIGH", ".format() used to build SQL", "Use parameter placeholders and pass a tuple/dict of values.");
+        }
+        if (s.match(/execute\\(.*\\+.*\\)/) && upper.includes('SELECT')) {
+            add("HIGH", "String concatenation inside execute()", "Do not concatenate user input into SQL strings.");
+        }
+        if (s.includes('%s') && (s.includes('%') || s.match(/%\\s*\\(/))) {
+            add("MEDIUM", "Percent formatting detected", "Prefer DB-API parameter binding rather than %-formatting.");
+        }
+        if (upper.includes('INFORMATION_SCHEMA') || upper.includes('UNION SELECT') || upper.includes('SLEEP(')) {
+            add("INFO", "Potentially dangerous SQL fragments", "Ensure these are not directly reachable from user-controlled inputs.");
+        }
+        if (upper.includes('DEBUG=TRUE') || upper.includes('FLASK_ENV=DEVELOPMENT')) {
+            add("MEDIUM", "Debug/dev setting spotted", "Do not run production with debug enabled; it may leak SQL errors.");
+        }
+
+        if (findings.length === 0) {
+            out.innerHTML = '<div style="color:#4ade80;">No obvious risky patterns detected by this quick heuristic.</div>' +
+                '<div style="color:#94a3b8;margin-top:6px;">Still ensure you validate input types and use least-privilege DB accounts.</div>';
+            return;
+        }
+
+        var html = '<div style="color:#e2e8f0;font-weight:700;margin-bottom:8px;">Findings</div>';
+        findings.forEach(function (f) {
+            var c = f.sev === "HIGH" ? "#ef4444" : f.sev === "MEDIUM" ? "#f59e0b" : "#60a5fa";
+            html += '<div style="margin-bottom:10px;padding:8px;border:1px solid rgba(255,255,255,0.12);border-radius:10px;background:rgba(255,255,255,0.03)">';
+            html += '<div style="color:' + c + ';font-weight:700;">[' + f.sev + '] ' + f.title + '</div>';
+            html += '<div style="color:#94a3b8;margin-top:4px;">' + f.details + '</div>';
+            html += '</div>';
+        });
+        out.innerHTML = html;
+    }
+</script>
+{% endblock %}
+

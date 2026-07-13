@@ -1,0 +1,473 @@
+{% extends 'base.html' %}
+
+{% block title %}Asset Topology Graph — Scan #{{ scan_id }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  .topo-container {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 20px;
+    height: calc(100vh - 160px);
+    min-height: 600px;
+  }
+
+  .topo-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    overflow-y: auto;
+  }
+
+  .topo-graph-wrap {
+    position: relative;
+    border: 1px solid var(--border, rgba(255,255,255,0.08));
+    border-radius: 8px;
+    background: rgba(0,0,0,0.4);
+    overflow: hidden;
+  }
+
+  #topo-network {
+    width: 100%;
+    height: 100%;
+  }
+
+  .topo-loading {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.7);
+    z-index: 10;
+    gap: 15px;
+    color: var(--neon-blue, #00d4ff);
+    font-family: var(--font-mono, monospace);
+  }
+
+  .topo-spinner {
+    width: 48px; height: 48px;
+    border: 3px solid rgba(0,212,255,0.2);
+    border-top-color: var(--neon-blue, #00d4ff);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .topo-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .topo-btn {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.25);
+    color: var(--neon-blue, #00d4ff);
+    padding: 8px 16px;
+    font-size: 0.8rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.2s;
+    font-family: var(--font-mono, monospace);
+  }
+  .topo-btn:hover { background: rgba(0,212,255,0.18); }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: background 0.2s;
+    border: 1px solid transparent;
+  }
+  .legend-item:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.08); }
+
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .node-info-panel {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 6px;
+    padding: 15px;
+    font-size: 0.82rem;
+    min-height: 100px;
+    display: none;
+  }
+  .node-info-panel.visible { display: block; }
+  .node-info-panel h4 { color: var(--neon-blue, #00d4ff); margin-bottom: 10px; font-size: 0.9rem; }
+  .node-info-panel .ni-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .node-info-panel .ni-key { color: #64748b; }
+  .node-info-panel .ni-val { color: #e2e8f0; font-family: monospace; max-width: 160px; word-break: break-all; text-align: right; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .stat-card {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 4px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-card .sc-num { font-size: 1.5rem; font-weight: 700; color: var(--neon-blue, #00d4ff); }
+  .stat-card .sc-label { font-size: 0.7rem; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+  .attack-chain-mini {
+    border-left: 3px solid;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 0 4px 4px 0;
+    font-size: 0.8rem;
+  }
+  .ac-critical { border-color: #ff2d55; }
+  .ac-high { border-color: #ff6b35; }
+  .ac-medium { border-color: #ffd60a; }
+
+  .chain-name-mini { font-weight: 600; color: #e2e8f0; }
+  .chain-sev-mini { font-size: 0.7rem; letter-spacing: 1px; }
+  .chain-sev-mini.CRITICAL { color: #ff2d55; }
+  .chain-sev-mini.HIGH { color: #ff6b35; }
+  .chain-sev-mini.MEDIUM { color: #ffd60a; }
+
+  .chains-empty { color: #30d158; font-size: 0.82rem; padding: 10px; text-align: center; }
+
+  /* Breadcrumb */
+  .page-crumb { color: #64748b; font-size: 0.8rem; margin-bottom: 15px; }
+  .page-crumb a { color: var(--neon-blue, #00d4ff); text-decoration: none; }
+  .page-crumb a:hover { text-decoration: underline; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-crumb">
+  <a href="/">⬡ Dashboard</a> &nbsp;/&nbsp; Asset Topology Graph &nbsp;/&nbsp; Scan #{{ scan_id }}
+</div>
+
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+  <div>
+    <h1 style="font-size:1.8rem; margin:0; background: linear-gradient(90deg, #00d4ff, #7928ca); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+      <i class="fa-solid fa-circle-nodes"></i> Asset Topology Graph
+    </h1>
+    <p style="color:#64748b; margin:4px 0 0;">Interactive attack surface map for Scan #{{ scan_id }}</p>
+  </div>
+  <div class="topo-toolbar">
+    <button class="topo-btn" onclick="resetView()"><i class="fa-solid fa-arrows-to-dot"></i> RESET VIEW</button>
+    <button class="topo-btn" onclick="stabilizeGraph()"><i class="fa-solid fa-magnet"></i> STABILIZE</button>
+    <a href="/generate_report/{{ scan_id }}" class="topo-btn" style="text-decoration:none;">
+      <i class="fa-solid fa-file-pdf"></i> PDF REPORT
+    </a>
+  </div>
+</div>
+
+<div class="topo-container">
+  <!-- Sidebar -->
+  <div class="topo-sidebar">
+
+    <!-- Stats -->
+    <div class="panel" style="padding:15px;">
+      <h3 style="font-size:0.85rem; color:#64748b; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px;">
+        <i class="fa-solid fa-chart-bar"></i> Graph Statistics
+      </h3>
+      <div class="stat-grid" id="statGrid">
+        <div class="stat-card"><div class="sc-num" id="stat-nodes">—</div><div class="sc-label">Nodes</div></div>
+        <div class="stat-card"><div class="sc-num" id="stat-edges">—</div><div class="sc-label">Edges</div></div>
+        <div class="stat-card"><div class="sc-num" id="stat-ports" style="color:#ffd60a">—</div><div class="sc-label">Open Ports</div></div>
+        <div class="stat-card"><div class="sc-num" id="stat-cves" style="color:#ff2d55">—</div><div class="sc-label">CVEs</div></div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="panel" style="padding:15px;">
+      <h3 style="font-size:0.85rem; color:#64748b; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px;">
+        <i class="fa-solid fa-circle-half-stroke"></i> Node Legend
+      </h3>
+      <div id="legendContainer">
+        <div class="legend-item" onclick="filterGroup('root')">
+          <div class="legend-dot" style="background:#00d4ff; color:#00d4ff;"></div>
+          <span>Root Domain</span>
+        </div>
+        <div class="legend-item" onclick="filterGroup('subdomain')">
+          <div class="legend-dot" style="background:#0a84ff; color:#0a84ff;"></div>
+          <span>Subdomains</span>
+        </div>
+        <div class="legend-item" onclick="filterGroup('infra')">
+          <div class="legend-dot" style="background:#0a84ff; color:#0a84ff; border-radius: 2px;"></div>
+          <span>Infrastructure</span>
+        </div>
+        <div class="legend-item" onclick="filterGroup('port')">
+          <div class="legend-dot" style="background:#ffd60a; color:#ffd60a;"></div>
+          <span>Open Ports</span>
+        </div>
+        <div class="legend-item" onclick="filterGroup('cve')">
+          <div class="legend-dot" style="background:#ff2d55; color:#ff2d55;"></div>
+          <span>CVEs</span>
+        </div>
+        <div class="legend-item" onclick="filterGroup('path')">
+          <div class="legend-dot" style="background:#ff6b35; color:#ff6b35;"></div>
+          <span>Dir Paths</span>
+        </div>
+        <div class="legend-item" onclick="filterGroup('vuln')">
+          <div class="legend-dot" style="background:#ff2d55; color:#ff2d55;"></div>
+          <span>Vulnerabilities</span>
+        </div>
+        <div class="legend-item" style="cursor:default; opacity:0.6;" onclick="filterGroup(null)">
+          <div class="legend-dot" style="background:#636366;"></div>
+          <span style="font-size:0.75rem;">Click to focus group</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Node Info -->
+    <div class="panel" style="padding:15px;">
+      <h3 style="font-size:0.85rem; color:#64748b; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px;">
+        <i class="fa-solid fa-circle-info"></i> Node Details
+      </h3>
+      <div class="node-info-panel" id="nodeInfoPanel">
+        <h4 id="niTitle">—</h4>
+        <div id="niBody"></div>
+      </div>
+      <div id="nodeInfoEmpty" style="color:#64748b; font-size:0.8rem; text-align:center; padding:10px;">
+        Click any node to inspect
+      </div>
+    </div>
+
+    <!-- Attack Chains -->
+    <div class="panel" style="padding:15px;">
+      <h3 style="font-size:0.85rem; color:#64748b; letter-spacing:2px; text-transform:uppercase; margin-bottom:12px;">
+        <i class="fa-solid fa-link"></i> Attack Chains
+      </h3>
+      <div id="chainsList">
+        <div style="color:#64748b; font-size:0.8rem; text-align:center; padding:10px;">
+          <i class="fa-solid fa-spinner fa-spin"></i> Loading...
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Graph Canvas -->
+  <div class="topo-graph-wrap">
+    <div class="topo-loading" id="topoLoading">
+      <div class="topo-spinner"></div>
+      <div>MAPPING ATTACK SURFACE</div>
+      <div style="font-size:0.75rem; color:#64748b;">Building topology graph...</div>
+    </div>
+    <div id="topo-network"></div>
+  </div>
+</div>
+
+<script>
+const SCAN_ID = {{ scan_id }};
+let network = null;
+let allNodes = null;
+let allEdges = null;
+let graphData = null;
+
+// ── Load Graph ─────────────────────────────────────────────────────────
+async function loadTopology() {
+  try {
+    const r = await fetch(`/api/topology/${SCAN_ID}`);
+    const data = await r.json();
+    if (data.error) { showError(data.error); return; }
+    graphData = data;
+    renderGraph(data);
+    loadAttackChains();
+    updateStats(data);
+  } catch (e) {
+    showError('Failed to load topology: ' + e.message);
+  }
+}
+
+function updateStats(data) {
+  document.getElementById('stat-nodes').textContent = data.nodes.length;
+  document.getElementById('stat-edges').textContent = data.edges.length;
+  const ports = data.nodes.filter(n => n.group === 'port').length;
+  const cves = data.nodes.filter(n => n.group === 'cve').length;
+  document.getElementById('stat-ports').textContent = ports;
+  document.getElementById('stat-cves').textContent = cves;
+}
+
+function renderGraph(data) {
+  const container = document.getElementById('topo-network');
+
+  allNodes = new vis.DataSet(data.nodes.map(n => ({
+    ...n,
+    borderWidth: 2,
+    font: { color: '#e2e8f0', size: 11, face: 'Share Tech Mono, monospace' },
+    shadow: { enabled: true, color: n.color + '80', size: 8, x: 0, y: 0 }
+  })));
+
+  allEdges = new vis.DataSet(data.edges.map(e => ({
+    ...e,
+    arrows: { to: { enabled: true, scaleFactor: 0.6 } },
+    color: e.color || { color: 'rgba(255,255,255,0.1)', highlight: '#00d4ff' },
+    font: { color: '#64748b', size: 9, face: 'monospace', align: 'middle' },
+    smooth: { type: 'curvedCW', roundness: 0.15 },
+    width: 1.5,
+  })));
+
+  const options = {
+    nodes: {
+      borderWidth: 2,
+      chosen: {
+        node: (values, id, selected) => {
+          values.shadowSize = 20;
+          values.borderWidth = 3;
+        }
+      }
+    },
+    edges: {
+      hoverWidth: 2.5,
+      selectionWidth: 3,
+    },
+    physics: {
+      enabled: true,
+      solver: 'forceAtlas2Based',
+      forceAtlas2Based: {
+        gravitationalConstant: -80,
+        centralGravity: 0.005,
+        springLength: 130,
+        springConstant: 0.08,
+        damping: 0.5,
+      },
+      stabilization: { iterations: 100, fit: true }
+    },
+    interaction: {
+      hover: true,
+      tooltipDelay: 200,
+      navigationButtons: false,
+      keyboard: true,
+      multiselect: false,
+      zoomView: true,
+      dragView: true,
+    },
+    layout: { improvedLayout: false }
+  };
+
+  network = new vis.Network(container, { nodes: allNodes, edges: allEdges }, options);
+
+  network.on('stabilizationIterationsDone', () => {
+    document.getElementById('topoLoading').style.display = 'none';
+    network.fit({ animation: { duration: 600, easingFunction: 'easeInOutQuad' } });
+  });
+
+  network.on('click', params => {
+    if (params.nodes.length > 0) {
+      const nodeId = params.nodes[0];
+      const node = allNodes.get(nodeId);
+      showNodeInfo(node);
+    } else {
+      hideNodeInfo();
+    }
+  });
+}
+
+function showNodeInfo(node) {
+  const panel = document.getElementById('nodeInfoPanel');
+  const empty = document.getElementById('nodeInfoEmpty');
+  const title = document.getElementById('niTitle');
+  const body = document.getElementById('niBody');
+
+  title.textContent = node.label;
+  const title_parts = (node.title || '').split('\n');
+  body.innerHTML = title_parts.map(line => {
+    const [k, ...rest] = line.split(':');
+    const v = rest.join(':').trim();
+    return v
+      ? `<div class="ni-row"><span class="ni-key">${k}</span><span class="ni-val">${v}</span></div>`
+      : `<div style="padding:3px 0; color:#64748b; font-size:0.75rem;">${k}</div>`;
+  }).join('');
+
+  panel.classList.add('visible');
+  empty.style.display = 'none';
+}
+
+function hideNodeInfo() {
+  document.getElementById('nodeInfoPanel').classList.remove('visible');
+  document.getElementById('nodeInfoEmpty').style.display = 'block';
+}
+
+// ── Controls ────────────────────────────────────────────────────────────
+function resetView() {
+  if (network) network.fit({ animation: { duration: 600, easingFunction: 'easeInOutQuad' } });
+}
+
+function stabilizeGraph() {
+  if (network) {
+    network.stabilize(150);
+    setTimeout(() => network.fit({ animation: true }), 1200);
+  }
+}
+
+function filterGroup(group) {
+  if (!allNodes || !allEdges || !graphData) return;
+  if (!group) {
+    // Show all
+    allNodes.update(graphData.nodes.map(n => ({ id: n.id, hidden: false })));
+    allEdges.update(graphData.edges.map((e, i) => ({ id: e.id || i, hidden: false })));
+    return;
+  }
+  const grouped = new Set(graphData.nodes.filter(n => n.group === group).map(n => n.id));
+  const root = graphData.nodes.find(n => n.group === 'root');
+  const show = root ? new Set([root.id, ...grouped]) : grouped;
+
+  allNodes.update(graphData.nodes.map(n => ({
+    id: n.id, hidden: !show.has(n.id)
+  })));
+}
+
+// ── Attack Chains ────────────────────────────────────────────────────────
+async function loadAttackChains() {
+  try {
+    const r = await fetch(`/api/attack_chains/${SCAN_ID}`);
+    const data = await r.json();
+    const container = document.getElementById('chainsList');
+
+    if (!data.chains || data.chains.length === 0) {
+      container.innerHTML = '<div class="chains-empty"><i class="fa-solid fa-shield-check"></i><br>No attack chains detected</div>';
+      return;
+    }
+
+    container.innerHTML = data.chains.slice(0, 6).map(c => `
+      <div class="attack-chain-mini ac-${c.severity.toLowerCase()}">
+        <div class="chain-sev-mini ${c.severity}">${c.severity}</div>
+        <div class="chain-name-mini">${c.name}</div>
+        <div style="font-size:0.72rem; color:#64748b; margin-top:4px;">${c.chain_id}</div>
+      </div>
+    `).join('') + (data.chains.length > 6
+      ? `<div style="color:#64748b; font-size:0.75rem; text-align:center; padding:5px;">+${data.chains.length - 6} more chains →</div>`
+      : '');
+  } catch(e) {
+    document.getElementById('chainsList').innerHTML = '<div style="color:#64748b;font-size:0.8rem;padding:8px;">Failed to load chains</div>';
+  }
+}
+
+function showError(msg) {
+  document.getElementById('topoLoading').innerHTML = `
+    <i class="fa-solid fa-triangle-exclamation" style="font-size:2rem; color:#ff2d55;"></i>
+    <div style="color:#ff2d55;">${msg}</div>
+    <a href="/" style="color:#00d4ff; font-size:0.8rem;">← Back to Dashboard</a>
+  `;
+}
+
+// ── Init ────────────────────────────────────────────────────────────────
+loadTopology();
+window.addEventListener('contentUpdated', loadTopology);
+</script>
+{% endblock %}

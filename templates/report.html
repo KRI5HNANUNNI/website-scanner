@@ -1,0 +1,676 @@
+{% extends "base.html" %}
+{% block title %}Security Report — {{ data.url }}{% endblock %}
+
+{% block content %}
+<style>
+/* ── Report page overrides (light mode) ─────────────────────────────── */
+.report-page {
+    background: #f4f7fb;
+    min-height: 100vh;
+    padding: 32px 16px 60px;
+    color: #1e293b;
+    font-family: 'Inter', system-ui, sans-serif;
+}
+
+.rpt {
+    max-width: 960px;
+    margin: 0 auto;
+}
+
+/* Header */
+.rpt-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding-bottom: 20px;
+    margin-bottom: 28px;
+    border-bottom: 2px solid #0056b3;
+}
+.rpt-brand { display: flex; align-items: center; gap: 12px; }
+.rpt-logo {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, #0056b3, #0ea5e9);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 1.4rem; font-weight: 700;
+}
+.rpt-brand-name { font-size: 1.5rem; font-weight: 800; color: #0056b3; letter-spacing: -0.02em; }
+.rpt-brand-sub  { font-size: 0.78rem; color: #64748b; margin-top: 1px; font-family: monospace; }
+.rpt-meta { text-align: right; font-size: 0.85rem; color: #475569; }
+.rpt-meta strong { color: #1e293b; }
+
+/* Section headers */
+.rpt-section { margin-bottom: 36px; }
+.rpt-h2 {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #0056b3;
+    margin-bottom: 16px;
+    padding-left: 14px;
+    border-left: 4px solid #0056b3;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Summary grid */
+.summary-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+.summary-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.summary-card h3 {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #94a3b8;
+    margin-bottom: 14px;
+    font-family: monospace;
+}
+
+/* Risk level display */
+.risk-display { display: flex; align-items: center; gap: 20px; }
+.risk-circle-wrap { position: relative; width: 100px; height: 100px; flex-shrink: 0; }
+.risk-circle-wrap canvas { display: block; }
+.risk-circle-inner {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+.risk-circle-inner .risk-label-text {
+    font-size: 0.62rem; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8;
+}
+.risk-circle-inner .risk-value-text {
+    font-size: 0.85rem; font-weight: 800; margin-top: 2px;
+}
+
+/* Severity breakdown bars */
+.sev-bars { flex: 1; }
+.sev-bar-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 7px; font-size: 0.78rem;
+}
+.sev-bar-label { width: 60px; color: #475569; }
+.sev-bar-count { width: 20px; text-align: right; font-weight: 700; }
+.sev-bar-bg {
+    flex: 1; height: 8px;
+    background: #f1f5f9; border-radius: 4px; overflow: hidden;
+}
+.sev-bar-fill { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+.fill-critical { background: #ff2d55; }
+.fill-high     { background: #ef4444; }
+.fill-medium   { background: #f59e0b; }
+.fill-low      { background: #10b981; }
+.fill-info     { background: #06b6d4; }
+
+/* Scan info table */
+.info-table { width: 100%; font-size: 0.85rem; }
+.info-table tr td { padding: 5px 0; border-bottom: 1px solid #f1f5f9; }
+.info-table tr td:first-child { color: #94a3b8; width: 120px; }
+.info-table tr td:last-child   { font-weight: 600; text-align: right; }
+.status-ok { background: #d1fae5; color: #065f46; padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; font-weight: 700; }
+
+/* Chart canvas for report */
+.chart-container-report {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+.chart-box {
+    flex: 1;
+    min-width: 260px;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    text-align: center;
+}
+.chart-box h4 {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+    color: #94a3b8; margin-bottom: 12px; font-family: monospace;
+}
+
+/* Coverage table */
+.coverage-table {
+    width: 100%; border-collapse: collapse;
+    background: #fff; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    font-size: 0.85rem;
+}
+.coverage-table th {
+    background: #f8fafc; padding: 11px 14px;
+    text-align: left; border-bottom: 2px solid #e2e8f0;
+    font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8;
+}
+.coverage-table td { padding: 10px 14px; border-bottom: 1px solid #f1f5f9; }
+.coverage-table tr:last-child td { border-bottom: none; }
+.coverage-table td:nth-child(2), .coverage-table td:nth-child(3) { text-align: center; }
+.check-yes { color: #10b981; font-weight: 700; font-size: 1.1rem; }
+.check-no  { color: #cbd5e1; font-size: 1rem; }
+.check-part{ color: #f59e0b; font-weight: 700; font-size: 1rem; }
+
+/* Findings */
+.finding-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 20px 22px;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    border-left-width: 5px;
+    border-left-style: solid;
+    page-break-inside: avoid;
+}
+.finding-card.sev-critical { border-left-color: #ff2d55; }
+.finding-card.sev-high     { border-left-color: #ef4444; }
+.finding-card.sev-medium   { border-left-color: #f59e0b; }
+.finding-card.sev-low      { border-left-color: #10b981; }
+.finding-card.sev-info     { border-left-color: #06b6d4; }
+
+.finding-header {
+    display: flex; justify-content: space-between;
+    align-items: flex-start; margin-bottom: 12px; gap: 10px;
+}
+.finding-title { font-size: 1rem; font-weight: 700; color: #1e293b; flex: 1; }
+.sev-pill {
+    padding: 3px 12px; border-radius: 20px;
+    font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+    white-space: nowrap; letter-spacing: 1px;
+}
+.sev-pill.critical { background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af; }
+.sev-pill.high     { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.sev-pill.medium   { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.sev-pill.low      { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.sev-pill.info     { background: #cffafe; color: #155e75; border: 1px solid #67e8f9; }
+
+.finding-meta {
+    font-size: 0.78rem; color: #64748b; margin-bottom: 12px;
+    font-family: monospace;
+}
+.finding-field {
+    margin-bottom: 10px;
+    font-size: 0.83rem;
+}
+.finding-field-label {
+    font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1px;
+    color: #94a3b8; font-weight: 700; margin-bottom: 4px; font-family: monospace;
+}
+.finding-field-value {
+    background: #f8fafc; padding: 8px 12px;
+    border: 1px solid #e2e8f0; border-radius: 6px;
+    font-family: monospace; font-size: 0.8rem;
+    color: #0056b3; word-break: break-all;
+}
+.finding-desc { color: #475569; font-size: 0.85rem; line-height: 1.6; }
+.finding-rec {
+    background: #f0fdf4; border: 1px solid #bbf7d0;
+    border-radius: 6px; padding: 10px 12px;
+    font-size: 0.82rem; color: #166534; margin-top: 10px;
+    line-height: 1.5;
+}
+.finding-rec strong { color: #14532d; }
+
+/* Attack chain cards in report */
+.chain-card-rpt {
+    background: #fff; border: 1px solid #e2e8f0;
+    border-radius: 8px; padding: 14px 16px;
+    margin-bottom: 12px;
+    border-left: 4px solid #0056b3;
+    page-break-inside: avoid;
+}
+
+/* Footer */
+.rpt-footer {
+    text-align: center;
+    margin-top: 50px;
+    padding-top: 24px;
+    border-top: 1px solid #e2e8f0;
+}
+.btn-print-rpt {
+    background: linear-gradient(135deg, #0056b3, #0ea5e9);
+    color: #fff; border: none;
+    padding: 14px 40px; border-radius: 30px;
+    font-weight: 700; font-size: 1rem;
+    cursor: pointer; box-shadow: 0 4px 20px rgba(0,86,179,0.3);
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: inline-flex; align-items: center; gap: 10px;
+}
+.btn-print-rpt:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,86,179,0.4); }
+.rpt-footer a { color: #0056b3; text-decoration: none; font-weight: 600; font-size: 0.88rem; }
+
+/* ── Print overrides for report page ────────────────────────────── */
+@media print {
+    @page { size: A4; margin: 16mm 14mm; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { background: white !important; color: #000 !important; padding: 0 !important; display: block !important; }
+    .report-page { background: white !important; padding: 0 !important; }
+    .rpt-footer, .no-print { display: none !important; }
+    .finding-card { page-break-inside: avoid !important; }
+    .rpt-h2 { page-break-after: avoid; }
+    canvas { max-width: 100% !important; }
+    .summary-grid { grid-template-columns: 1fr 1fr !important; }
+    .chart-box { box-shadow: none !important; border: 1px solid #ddd !important; }
+}
+</style>
+
+<div class="report-page">
+<div class="rpt">
+
+    <!-- ── HEADER ── -->
+    <header class="rpt-header">
+        <div class="rpt-brand">
+            <div class="rpt-logo"><i class="fa-solid fa-shield-halved"></i></div>
+            <div>
+                <div class="rpt-brand-name">CyberScan</div>
+                <div class="rpt-brand-sub">Professional Security Assessment</div>
+            </div>
+        </div>
+        <div class="rpt-meta">
+            <p><strong>Target:</strong> {{ url }}</p>
+            <p style="margin-top:4px;"><strong>Scan Mode:</strong> {{ "Deep Scan" if data.scan_mode == 'deep' else "Light Scan" }}</p>
+            <p style="margin-top:4px;"><strong>Date:</strong> {{ date }}</p>
+            <p style="margin-top:4px;"><strong>Report ID:</strong> #{{ scan_id }}</p>
+        </div>
+    </header>
+
+    <!-- ── EXECUTIVE SUMMARY ── -->
+    <div class="rpt-section">
+        <h2 class="rpt-h2"><i class="fa-solid fa-chart-pie"></i> Executive Summary</h2>
+        <div class="summary-grid">
+
+            <!-- Risk gauge + breakdown -->
+            <div class="summary-card">
+                <h3>Risk Assessment</h3>
+                <div class="risk-display">
+                    <div class="risk-circle-wrap">
+                        <canvas id="reportGauge" width="100" height="100"></canvas>
+                        <div class="risk-circle-inner">
+                            <div class="risk-label-text">Score</div>
+                            <div class="risk-value-text" style="color:
+                                {%- if data.risk|lower == 'high' %}#ef4444
+                                {%- elif data.risk|lower == 'medium' %}#f59e0b
+                                {%- else %}#10b981{%- endif %};">
+                                {{ data.security_score }}
+                            </div>
+                        </div>
+                    </div>
+                    {% set vulns = data.vulnerability_results or [] %}
+                    {% set total_v = vulns|length %}
+                    <div class="sev-bars">
+                        {% set sev_map = [('Critical','#ff2d55','critical'),('HIGH','#ef4444','high'),('MEDIUM','#f59e0b','medium'),('LOW','#10b981','low')] %}
+                        {% for sev_name, sev_col, sev_cls in sev_map %}
+                        {% set cnt = vulns | selectattr('severity','equalto',sev_name) | list | length %}
+                        <div class="sev-bar-row">
+                            <span class="sev-bar-label" style="color:{{ sev_col }};">{{ sev_name }}</span>
+                            <span class="sev-bar-count" style="color:{{ sev_col }};">{{ cnt }}</span>
+                            <div class="sev-bar-bg">
+                                <div class="sev-bar-fill fill-{{ sev_cls }}"
+                                    style="width:{{ ((cnt / total_v * 100)|int) if total_v else 0 }}%;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        <div style="margin-top:10px; font-size:0.78rem; color:#94a3b8; font-family:monospace;">
+                            {{ total_v }} total finding{{ 's' if total_v != 1 else '' }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Scan info -->
+            <div class="summary-card">
+                <h3>Scan Information</h3>
+                <table class="info-table">
+                    <tr><td>Status</td><td><span class="status-ok">✔ Finished</span></td></tr>
+                    <tr><td>Duration</td><td>{{ data.response_time or '—' }} s</td></tr>
+                    <tr><td>Scan Mode</td><td>{{ (data.scan_mode or 'light') | upper }}</td></tr>
+                    <tr><td>Findings</td><td>{{ (data.vulnerability_results or []) | length }}</td></tr>
+                    <tr><td>Server</td><td>{{ data.server or '—' }}</td></tr>
+                    <tr><td>IP</td><td>{{ data.ip or '—' }}</td></tr>
+                    <tr><td>TLS</td><td>{{ data.tls or '—' }}</td></tr>
+                    <tr><td>CMS</td><td>{{ data.cms_info or '—' }}</td></tr>
+                    <tr><td>WAF</td><td>{{ data.waf or 'None Detected' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── CHARTS ROW ── -->
+    <div class="rpt-section">
+        <h2 class="rpt-h2"><i class="fa-solid fa-chart-bar"></i> Visual Analysis</h2>
+        <div class="chart-container-report">
+            <div class="chart-box">
+                <h4>Findings by Severity</h4>
+                <canvas id="reportBarChart" width="260" height="180"></canvas>
+            </div>
+            <div class="chart-box">
+                <h4>Vulnerability Distribution</h4>
+                <canvas id="reportPieChart" width="200" height="180"></canvas>
+            </div>
+            <div class="chart-box" style="min-width:220px; flex: 0.6;">
+                <h4>Security Score Trend</h4>
+                <canvas id="reportScoreChart" width="220" height="180"></canvas>
+                <div style="margin-top:8px; font-size:2rem; font-weight:800;
+                    color:{%- if data.security_score >= 75 %}#10b981{%- elif data.security_score >= 50 %}#f59e0b{%- else %}#ef4444{%- endif %};">
+                    {{ data.security_score }}<span style="font-size:0.85rem; font-weight:400; color:#94a3b8;">/100</span>
+                </div>
+                <div style="font-size:0.72rem; color:#94a3b8; font-family:monospace; margin-top:2px; text-transform:uppercase; letter-spacing:1px;">
+                    {{ data.risk or 'Low' }} Risk
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── TESTING COVERAGE ── -->
+    <div class="rpt-section">
+        <h2 class="rpt-h2"><i class="fa-solid fa-list-check"></i> Testing Coverage</h2>
+        <table class="coverage-table">
+            <thead>
+                <tr>
+                    <th>Testing Area</th>
+                    <th>Light Scan</th>
+                    <th>Deep Scan</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>Website fingerprinting & tech stack</td><td class="check-yes">✔</td><td class="check-yes">✔</td></tr>
+                <tr><td>Security header analysis (HSTS, CSP, X-Frame…)</td><td class="check-part">⚠</td><td class="check-yes">✔</td></tr>
+                <tr><td>SSL/TLS version & certificate validation</td><td class="check-yes">✔</td><td class="check-yes">✔</td></tr>
+                <tr><td>Common configuration misconfigurations</td><td class="check-yes">✔</td><td class="check-yes">✔</td></tr>
+                <tr><td>CVE / Known vulnerability database lookup</td><td class="check-yes">✔</td><td class="check-yes">✔</td></tr>
+                <tr><td>SQL Injection (Error, Boolean, Time-based)</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+                <tr><td>Cross-Site Scripting (Reflected XSS, DOM)</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+                <tr><td>Sensitive file & directory discovery</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+                <tr><td>Default credential testing</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+                <tr><td>Subdomain enumeration</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+                <tr><td>WAF fingerprinting & bypass detection</td><td class="check-part">⚠</td><td class="check-yes">✔</td></tr>
+                <tr><td>Open port & service detection</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+                <tr><td>CMS detection (WordPress, Joomla…)</td><td class="check-yes">✔</td><td class="check-yes">✔</td></tr>
+                <tr><td>Attack chain correlation</td><td class="check-no">–</td><td class="check-yes">✔</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- ── RECON FINDINGS ── -->
+    <div class="rpt-section">
+        <h2 class="rpt-h2"><i class="fa-solid fa-satellite-dish"></i> Reconnaissance Results</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+            <div class="summary-card">
+                <h3>Infrastructure</h3>
+                <table class="info-table">
+                    <tr><td>Subdomains</td><td>{{ (data.subdomains or []) | length }}</td></tr>
+                    <tr><td>Open Ports</td><td>{{ (data.ports or []) | join(', ') or '—' }}</td></tr>
+                    <tr><td>Sensitive Files</td><td>{{ (data.fuzzed_files or []) | length }}</td></tr>
+                    <tr><td>Crawled Pages</td><td>{{ (data.crawler_data or {}).get('crawled_pages', 0) }}</td></tr>
+                </table>
+            </div>
+            <div class="summary-card">
+                <h3>CVE References</h3>
+                {% if data.cve_data %}
+                    {% if data.cve_data is mapping %}
+                        {% for tech, cves in data.cve_data.items() %}
+                        <div style="font-size:0.78rem; margin-bottom:6px;"><strong style="color:#0056b3;">{{ tech }}</strong></div>
+                        {% if cves is iterable and cves is not string %}
+                            {% for cve in cves[:5] %}
+                            <div style="font-size:0.75rem; color:#475569; font-family:monospace;">▸ {{ cve }}</div>
+                            {% endfor %}
+                        {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                {% else %}
+                <div style="color:#94a3b8; font-size:0.82rem;">No CVEs detected for this server/technology.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- ── DETAILED FINDINGS ── -->
+    <div class="rpt-section">
+        <h2 class="rpt-h2"><i class="fa-solid fa-bug"></i> Detailed Findings</h2>
+
+        {% if data.vulnerability_results %}
+            {% for vuln in data.vulnerability_results %}
+            {% set sev = (vuln.severity or 'info') | lower %}
+            <div class="finding-card sev-{{ sev }}">
+                <div class="finding-header">
+                    <div class="finding-title">
+                        <i class="fa-solid fa-triangle-exclamation" style="color:
+                            {%- if sev == 'critical' %}#ff2d55
+                            {%- elif sev == 'high' %}#ef4444
+                            {%- elif sev == 'medium' %}#f59e0b
+                            {%- else %}#10b981{%- endif %};"></i>
+                        {{ vuln.vulnerability_type or '—' }}
+                    </div>
+                    <span class="sev-pill {{ sev }}">{{ vuln.severity or 'Info' }}</span>
+                </div>
+
+                <div class="finding-meta">
+                    {% if vuln.target_url %}URL: {{ vuln.target_url }} {% endif %}
+                    {% if vuln.parameter %}| Param: <strong>{{ vuln.parameter }}</strong>{% endif %}
+                    {% if vuln.method %} | Method: {{ vuln.method }}{% endif %}
+                </div>
+
+                {% if vuln.payload %}
+                <div class="finding-field">
+                    <div class="finding-field-label">Proof-of-Concept Payload</div>
+                    <div class="finding-field-value">{{ vuln.payload }}</div>
+                </div>
+                {% endif %}
+
+                {% if vuln.error_message or vuln.evidence or vuln.context %}
+                <div class="finding-field">
+                    <div class="finding-field-label">Evidence / Response Fragment</div>
+                    <div class="finding-field-value">{{ vuln.error_message or vuln.evidence or vuln.context }}</div>
+                </div>
+                {% endif %}
+
+                {% if vuln.db_type and vuln.db_type != 'Unknown' %}
+                <div class="finding-field">
+                    <div class="finding-field-label">Identified Database</div>
+                    <div class="finding-field-value">{{ vuln.db_type }}</div>
+                </div>
+                {% endif %}
+
+                <div class="finding-desc">
+                    {% if sev in ('critical','high') %}
+                    <strong>Risk:</strong> This vulnerability allows an attacker to directly compromise the application.
+                    {% if 'sql' in (vuln.vulnerability_type or '') | lower %}
+                    An attacker can extract, modify or delete all database records, bypass authentication, and potentially achieve Remote Code Execution.
+                    {% elif 'xss' in (vuln.vulnerability_type or '') | lower %}
+                    An attacker can inject malicious scripts into the browser context of other users, steal session cookies, credentials, or perform arbitrary actions as the victim.
+                    {% else %}
+                    Immediate remediation is required.
+                    {% endif %}
+                    {% elif sev == 'medium' %}
+                    <strong>Risk:</strong> Moderate risk — this may allow information disclosure or assist in chained attacks.
+                    {% else %}
+                    <strong>Risk:</strong> Low severity — informational finding that may assist in further enumeration.
+                    {% endif %}
+                </div>
+
+                <div class="finding-rec">
+                    <strong>✅ Remediation:</strong>
+                    {% if 'sql' in (vuln.vulnerability_type or '') | lower %}
+                    Use parameterised queries / prepared statements. Never concatenate user input into SQL. Apply principle of least privilege to DB accounts. Consider a WAF.
+                    {% elif 'xss' in (vuln.vulnerability_type or '') | lower %}
+                    Encode all user-controlled output using context-aware encoding (HTML, JS, CSS). Implement a strict Content-Security-Policy (CSP). Set HttpOnly and Secure cookie flags.
+                    {% elif 'default' in (vuln.vulnerability_type or '') | lower %}
+                    Change default credentials immediately. Enforce strong password policies. Implement MFA on all administrative interfaces.
+                    {% else %}
+                    Follow OWASP remediation guidance for this vulnerability class. Implement defence-in-depth controls.
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+        <div style="text-align:center; padding:50px; background:#fff; border-radius:10px; border:2px dashed #e2e8f0;">
+            <i class="fa-solid fa-shield-check" style="font-size:2.5rem; color:#10b981; margin-bottom:12px; display:block;"></i>
+            <p style="font-size:1.1rem; color:#475569;">No active vulnerabilities were discovered during this assessment.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- ── ATTACK CHAINS ── -->
+    {% if attack_chains and attack_chains.chains %}
+    <div class="rpt-section">
+        <h2 class="rpt-h2"><i class="fa-solid fa-link"></i> Attack Chain Analysis</h2>
+        {% for chain in attack_chains.chains %}
+        <div class="chain-card-rpt" style="border-left-color:{{ chain.color or '#0056b3' }};">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; gap:10px;">
+                <strong style="color:#1e293b; font-size:0.95rem;">{{ chain.name }}</strong>
+                <span class="sev-pill {{ (chain.severity or 'info') | lower }}" style="flex-shrink:0;">{{ chain.severity }}</span>
+            </div>
+            <div style="font-size:0.82rem; color:#475569; line-height:1.6; margin-bottom:8px;">{{ chain.description }}</div>
+            {% if chain.mitre %}<div style="font-size:0.72rem; color:#94a3b8; font-family:monospace; margin-bottom:4px;">📋 {{ chain.mitre }}</div>{% endif %}
+            {% if chain.remediation %}<div style="font-size:0.8rem; color:#166534; background:#f0fdf4; padding:6px 10px; border-radius:5px; border:1px solid #bbf7d0;">✅ {{ chain.remediation }}</div>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- ── FOOTER ── -->
+    <footer class="rpt-footer no-print">
+        <button class="btn-print-rpt" onclick="window.print()">
+            <i class="fa-solid fa-print"></i> PRINT / SAVE AS PDF
+        </button>
+        <p style="margin-top:20px; color:#94a3b8; font-size:0.82rem;">
+            <a href="/">← Return to Scanner</a>
+        </p>
+        <p style="margin-top:8px; color:#cbd5e1; font-size:0.72rem; font-family:monospace;">
+            CyberScan Professional — Confidential Security Report — {{ date }}
+        </p>
+    </footer>
+
+</div><!-- .rpt -->
+</div><!-- .report-page -->
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const vulns = {{ (data.vulnerability_results or []) | tojson | safe }};
+    const score = {{ data.security_score or 0 }};
+    const risk  = '{{ data.risk or "low" }}';
+
+    // ── 1. Report Gauge (small donut) ──────────────────────────────
+    const gaugeCtx = document.getElementById('reportGauge');
+    if (gaugeCtx && typeof Chart !== 'undefined') {
+        const gaugeColor = score >= 75 ? '#10b981' : score >= 50 ? '#f59e0b' : '#ef4444';
+        new Chart(gaugeCtx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [score, 100 - score],
+                    backgroundColor: [gaugeColor, '#f1f5f9'],
+                    borderWidth: 0, hoverOffset: 0
+                }]
+            },
+            options: {
+                cutout: '72%',
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                animation: { animateScale: true, duration: 1000 }
+            }
+        });
+    }
+
+    // ── 2. Bar chart — findings by severity ───────────────────────
+    const barCtx = document.getElementById('reportBarChart');
+    if (barCtx && typeof Chart !== 'undefined') {
+        const sevLabels   = ['Critical','High','Medium','Low','Info'];
+        const sevColors   = ['#ff2d55','#ef4444','#f59e0b','#10b981','#06b6d4'];
+        const sevCounts   = sevLabels.map(s =>
+            vulns.filter(v => (v.severity||'').toUpperCase() === s.toUpperCase()).length
+        );
+        new Chart(barCtx, {
+            type: 'bar',
+            data: {
+                labels: sevLabels,
+                datasets: [{
+                    data: sevCounts,
+                    backgroundColor: sevColors.map(c => c + 'cc'),
+                    borderColor: sevColors,
+                    borderWidth: 1.5,
+                    borderRadius: 4,
+                }]
+            },
+            options: {
+                responsive: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { stepSize: 1, color: '#94a3b8', font: { size: 10 } },
+                        grid: { color: 'rgba(0,0,0,0.06)' }
+                    },
+                    x: { ticks: { color: '#475569', font: { size: 10 } }, grid: { display: false } }
+                },
+                animation: { duration: 900, easing: 'easeOutQuart' }
+            }
+        });
+    }
+
+    // ── 3. Pie chart — vuln type distribution ─────────────────────
+    const pieCtx = document.getElementById('reportPieChart');
+    if (pieCtx && typeof Chart !== 'undefined') {
+        const typeMap = {};
+        vulns.forEach(v => {
+            const t = v.vulnerability_type || 'Other';
+            typeMap[t] = (typeMap[t] || 0) + 1;
+        });
+        const typeLabels = Object.keys(typeMap);
+        const typeCounts = Object.values(typeMap);
+        const typeColors = ['#3b82f6','#8b5cf6','#ec4899','#10b981','#f59e0b','#06b6d4','#ef4444'];
+        if (typeLabels.length === 0) {
+            typeLabels.push('No Findings'); typeCounts.push(1);
+        }
+        new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+                labels: typeLabels,
+                datasets: [{
+                    data: typeCounts,
+                    backgroundColor: typeColors.slice(0, typeLabels.length),
+                    borderWidth: 2, borderColor: '#fff',
+                }]
+            },
+            options: {
+                responsive: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { size: 9 }, padding: 8, color: '#475569' } },
+                    tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}` } }
+                },
+                animation: { duration: 800 }
+            }
+        });
+    }
+
+    // ── 4. Score gauge (line/radial) ─────────────────────────────
+    const scoreCtx = document.getElementById('reportScoreChart');
+    if (scoreCtx && typeof Chart !== 'undefined') {
+        const scoreColor = score >= 75 ? '#10b981' : score >= 50 ? '#f59e0b' : '#ef4444';
+        new Chart(scoreCtx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [score, 100 - score],
+                    backgroundColor: [scoreColor + 'dd', '#f1f5f9'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                cutout: '80%',
+                rotation: -90, circumference: 180,
+                plugins: { legend: { display: false }, tooltip: { enabled: false } },
+                animation: { animateRotate: true, duration: 1200 }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

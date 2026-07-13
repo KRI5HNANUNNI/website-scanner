@@ -1,0 +1,422 @@
+{% extends 'base.html' %}
+{% block title %}Continuous Monitoring — Cyber Security Scanner{% endblock %}
+
+{% block extra_head %}
+<style>
+.mon-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+.mon-grid-full { grid-column: 1 / -1; }
+.target-card {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(48,209,88,0.15);
+    border-radius: 6px; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px;
+    transition: border-color 0.2s;
+}
+.target-card:hover { border-color: rgba(48,209,88,0.35); }
+.target-card .tc-url { color: #e2e8f0; font-weight: 600; word-break: break-all; font-size: 0.88rem; }
+.target-card .tc-meta { display: flex; gap: 12px; font-size: 0.72rem; color: #64748b; font-family: var(--font-mono); flex-wrap: wrap; }
+.target-card .tc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tc-badge { padding: 2px 8px; border-radius: 3px; font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700; letter-spacing: 1px; }
+.tc-badge-active { background: rgba(48,209,88,0.1); color: #30d158; border: 1px solid rgba(48,209,88,0.25); }
+.tc-badge-paused { background: rgba(100,116,139,0.1); color: #64748b; border: 1px solid rgba(100,116,139,0.2); }
+.tc-btn { padding: 5px 12px; border-radius: 4px; font-size: 0.75rem; font-family: var(--font-mono); cursor: pointer; border: 1px solid; transition: background 0.2s; white-space: nowrap; }
+.tc-btn-run  { background: rgba(0,212,255,0.06); border-color: rgba(0,212,255,0.25); color: var(--neon-blue, #00d4ff); }
+.tc-btn-run:hover { background: rgba(0,212,255,0.15); }
+.tc-btn-topo  { background: rgba(121,40,202,0.06); border-color: rgba(121,40,202,0.25); color: #a855f7; }
+.tc-btn-topo:hover { background: rgba(121,40,202,0.15); }
+.tc-btn-del  { background: rgba(255,45,85,0.06); border-color: rgba(255,45,85,0.2); color: #ff2d55; }
+.tc-btn-del:hover { background: rgba(255,45,85,0.14); }
+.tc-result { font-size: 0.75rem; font-family: var(--font-mono); padding: 6px 10px; border-radius: 4px; display: none; }
+.tc-result.show { display: block; }
+.tc-result.ok { background: rgba(48,209,88,0.08); color: #30d158; }
+.tc-result.warn { background: rgba(255,214,10,0.08); color: #ffd60a; }
+.tc-result.err { background: rgba(255,45,85,0.08); color: #ff2d55; }
+.sev-CRITICAL { color: #ff2d55; }
+.sev-HIGH     { color: #ff6b35; }
+.sev-MEDIUM   { color: #ffd60a; }
+.sev-LOW      { color: #30d158; }
+.sev-INFO     { color: #0a84ff; }
+.alert-row td { padding: 9px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.82rem; vertical-align: middle; }
+.sev-pill { padding: 2px 8px; border-radius: 3px; font-size: 0.7rem; font-family: var(--font-mono); font-weight: 700; }
+.p-CRITICAL { background: rgba(255,45,85,0.15); color: #ff2d55; }
+.p-HIGH     { background: rgba(255,107,53,0.15); color: #ff6b35; }
+.p-MEDIUM   { background: rgba(255,214,10,0.1); color: #ffd60a; }
+.p-LOW      { background: rgba(48,209,88,0.1); color: #30d158; }
+.p-INFO     { background: rgba(10,132,255,0.1); color: #0a84ff; }
+.latency-card { background: rgba(0,0,0,0.3); border: 1px solid rgba(59,130,246,0.15); border-radius: 6px; padding: 15px; text-align: center; }
+.latency-num { font-size: 1.8rem; font-weight: 700; }
+.add-form-row { display: grid; grid-template-columns: 1fr 120px 160px auto; gap: 10px; align-items: end; }
+@media (max-width: 900px) { .add-form-row { grid-template-columns: 1fr; } .mon-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:25px;">
+    <div>
+        <h1 class="flicker" style="margin:0; font-size:2rem; background:linear-gradient(90deg,#fff,var(--neon-blue)); background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;">
+            <i class="fa-solid fa-satellite-dish"></i> Continuous Monitoring
+        </h1>
+        <p style="color:var(--text-muted); margin:5px 0 0;">Automated re-scan daemon with delta detection &amp; webhook alerting</p>
+    </div>
+    <button onclick="loadAll()" style="background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.2); color:var(--neon-blue,#00d4ff); padding:8px 18px; border-radius:5px; font-family:var(--font-mono); font-size:0.8rem; cursor:pointer; letter-spacing:1px;">
+        <i class="fa-solid fa-rotate"></i> REFRESH ALL
+    </button>
+</div>
+
+<!-- ── Add Target Row ──────────────────────────────────────────────── -->
+<div class="panel" style="margin-bottom:20px;">
+    <h2 class="panel-title" style="margin-bottom:15px;"><i class="fa-solid fa-plus-circle" style="color:var(--neon-blue);"></i> Add Target to Watchlist</h2>
+    <div class="add-form-row">
+        <div>
+            <label style="font-size:0.72rem; color:#64748b; letter-spacing:1px; font-family:var(--font-mono); display:block; margin-bottom:5px;">TARGET URL</label>
+            <div class="input-group" style="padding:8px 12px; margin:0;">
+                <i class="fa-solid fa-globe"></i>
+                <input type="url" id="addUrl" placeholder="https://example.com" autocomplete="off">
+            </div>
+        </div>
+        <div>
+            <label style="font-size:0.72rem; color:#64748b; letter-spacing:1px; font-family:var(--font-mono); display:block; margin-bottom:5px;">INTERVAL</label>
+            <select id="addInterval" style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:10px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.85rem; height:42px;">
+                <option value="6">6 hours</option>
+                <option value="12">12 hours</option>
+                <option value="24" selected>24 hours</option>
+                <option value="48">48 hours</option>
+            </select>
+        </div>
+        <div>
+            <label style="font-size:0.72rem; color:#64748b; letter-spacing:1px; font-family:var(--font-mono); display:block; margin-bottom:5px;">WEBHOOK URL (OPTIONAL)</label>
+            <input type="text" id="addWebhook" placeholder="https://discord.com/api/webhooks/..." style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:10px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.82rem; height:42px; box-sizing:border-box;">
+        </div>
+        <button onclick="addTarget()" style="background:linear-gradient(135deg,rgba(48,209,88,0.2),rgba(48,209,88,0.1)); border:1px solid rgba(48,209,88,0.35); color:#30d158; padding:10px 20px; border-radius:5px; font-family:var(--font-mono); font-size:0.85rem; cursor:pointer; letter-spacing:1px; white-space:nowrap; height:42px;">
+            <i class="fa-solid fa-plus"></i> ADD
+        </button>
+    </div>
+    <div id="addMsg" style="font-size:0.78rem; font-family:var(--font-mono); margin-top:8px; min-height:18px; color:#64748b;"></div>
+</div>
+
+<!-- ── Stats row ──────────────────────────────────────────────────── -->
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:20px;" id="statsRow">
+    <div class="latency-card"><div class="latency-num" id="st-targets" style="color:var(--neon-blue,#00d4ff)">—</div><div style="font-size:0.7rem;color:#64748b;margin-top:3px;letter-spacing:1px;text-transform:uppercase;">Watched Targets</div></div>
+    <div class="latency-card"><div class="latency-num" id="st-alerts"  style="color:#ffd60a">—</div><div style="font-size:0.7rem;color:#64748b;margin-top:3px;letter-spacing:1px;text-transform:uppercase;">Total Alerts</div></div>
+    <div class="latency-card"><div class="latency-num" id="st-critical" style="color:#ff2d55">—</div><div style="font-size:0.7rem;color:#64748b;margin-top:3px;letter-spacing:1px;text-transform:uppercase;">Critical Changes</div></div>
+    <div class="latency-card"><div class="latency-num" id="st-sent"    style="color:#30d158">—</div><div style="font-size:0.7rem;color:#64748b;margin-top:3px;letter-spacing:1px;text-transform:uppercase;">Webhooks Sent</div></div>
+</div>
+
+<!-- ── Watchlist ──────────────────────────────────────────────────── -->
+<div class="panel" style="margin-bottom:20px;">
+    <h2 class="panel-title" style="margin-bottom:16px;"><i class="fa-solid fa-list-check" style="color:#30d158;"></i> Active Watchlist</h2>
+    <div id="watchlistGrid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:12px;">
+        <div style="color:#64748b; font-family:var(--font-mono); padding:20px; text-align:center; font-size:0.82rem;">
+            <i class="fa-solid fa-spinner fa-spin"></i> Loading watchlist...
+        </div>
+    </div>
+</div>
+
+<!-- ── Latency Pinger (original feature, preserved) ──────────────── -->
+<div class="panel" style="margin-bottom:20px;">
+    <h2 class="panel-title"><i class="fa-solid fa-heartbeat" style="color:var(--neon-blue);"></i> Live Latency Pinger</h2>
+    <div style="display:flex; gap:10px; margin-bottom:15px; align-items:center;">
+        <div class="input-group" style="padding:8px 12px; margin:0; flex:1;">
+            <i class="fa-solid fa-satellite"></i>
+            <input type="text" id="pingTarget" placeholder="Enter IP or domain (e.g. 8.8.8.8)" autocomplete="off">
+        </div>
+        <button onclick="addPingNode(document.getElementById('pingTarget').value)" class="btn-scan" style="width:auto; padding:0 20px; height:44px;">
+            <i class="fa-solid fa-plus"></i> PING
+        </button>
+    </div>
+    <div id="pingGrid" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:15px;">
+        <div id="noPingNodes" style="grid-column:1/-1; text-align:center; padding:30px; color:rgba(255,255,255,0.1); font-family:var(--font-mono);">
+            [ NO_PING_NODES ] — Add a host above
+        </div>
+    </div>
+</div>
+
+<!-- ── Delta Alerts Table ─────────────────────────────────────────── -->
+<div class="panel">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h2 class="panel-title" style="margin:0; color:#ff6b35;"><i class="fa-solid fa-bell"></i> Delta Change Alerts</h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+            <select id="alertFilter" onchange="renderAlerts()" style="background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:5px 10px; border-radius:4px; font-family:var(--font-mono); font-size:0.75rem;">
+                <option value="">All Severities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+                <option value="INFO">INFO</option>
+            </select>
+            <button onclick="loadAlerts()" style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#64748b; padding:5px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.75rem; cursor:pointer;"><i class="fa-solid fa-rotate"></i></button>
+        </div>
+    </div>
+    <div id="alertsContainer">
+        <div style="color:#64748b; font-family:var(--font-mono); text-align:center; padding:20px; font-size:0.82rem;">
+            <i class="fa-solid fa-spinner fa-spin"></i> Loading alerts...
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let allAlerts = [];
+let pingNodes = JSON.parse(localStorage.getItem('pingNodes') || '[]');
+let pingTimers = {};
+
+// ── Watchlist ─────────────────────────────────────────────────────────────
+async function loadWatchlist() {
+    try {
+        const r = await fetch('/api/monitor/targets');
+        const targets = await r.json();
+        const grid = document.getElementById('watchlistGrid');
+        document.getElementById('st-targets').textContent = targets.length;
+
+        if (!targets.length) {
+            grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:30px; color:#64748b; font-family:var(--font-mono); font-size:0.82rem;">
+                [ NO_WATCHLIST_TARGETS ]<br><span style="opacity:0.6; font-size:0.72rem;">Add URLs above or from the dashboard after a scan.</span>
+            </div>`;
+            return;
+        }
+
+        grid.innerHTML = targets.map(t => `
+        <div class="target-card" id="tc-${CSS.escape(t.url)}">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div class="tc-url">${t.url}</div>
+                <span class="tc-badge ${t.enabled ? 'tc-badge-active' : 'tc-badge-paused'}">${t.enabled ? '● ACTIVE' : '○ PAUSED'}</span>
+            </div>
+            <div class="tc-meta">
+                <span><i class="fa-solid fa-clock"></i> Every ${t.interval_hours}h</span>
+                <span><i class="fa-solid fa-bell"></i> ${t.webhook_type || 'no webhook'}</span>
+                <span><i class="fa-solid fa-calendar"></i> ${t.last_scanned ? 'Last: ' + t.last_scanned : 'Never scanned'}</span>
+            </div>
+            <div class="tc-actions">
+                <button class="tc-btn tc-btn-run" onclick="runNow('${t.url}', this)">
+                    <i class="fa-solid fa-play"></i> Scan Now
+                </button>
+                <a href="/history" class="tc-btn tc-btn-topo" style="text-decoration:none;">
+                    <i class="fa-solid fa-clock-rotate-left"></i> History
+                </a>
+                <button class="tc-btn tc-btn-del" onclick="removeTarget('${t.url}', this)">
+                    <i class="fa-solid fa-trash"></i> Remove
+                </button>
+            </div>
+            <div class="tc-result" id="tr-${btoa(t.url).replace(/=/g,'')}"></div>
+        </div>`).join('');
+    } catch(e) {
+        document.getElementById('watchlistGrid').innerHTML = `<div style="color:#ff2d55; font-size:0.82rem; padding:15px;">Error loading watchlist: ${e.message}</div>`;
+    }
+}
+
+async function addTarget() {
+    const url = document.getElementById('addUrl').value.trim();
+    const interval = document.getElementById('addInterval').value;
+    const webhook = document.getElementById('addWebhook').value.trim();
+    const msg = document.getElementById('addMsg');
+
+    if (!url) { msg.style.color='#ff2d55'; msg.textContent='URL is required.'; return; }
+    msg.style.color='#64748b'; msg.textContent='Adding...';
+
+    const r = await fetch('/api/monitor/add', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ url, interval_hours: parseInt(interval), webhook_url: webhook, webhook_type: 'discord' })
+    });
+    const data = await r.json();
+    if (data.success) {
+        msg.style.color = '#30d158';
+        msg.textContent = '✅ ' + data.message;
+        document.getElementById('addUrl').value = '';
+        document.getElementById('addWebhook').value = '';
+        loadWatchlist();
+    } else {
+        msg.style.color = '#ff2d55';
+        msg.textContent = '❌ ' + data.message;
+    }
+}
+
+async function removeTarget(url, btn) {
+    if (!confirm(`Remove "${url}" from watchlist?`)) return;
+    btn.disabled = true;
+    await fetch('/api/monitor/remove', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ url })
+    });
+    loadWatchlist();
+    loadAlerts();
+}
+
+async function runNow(url, btn) {
+    const resultId = 'tr-' + btoa(url).replace(/=/g,'');
+    const resultEl = document.getElementById(resultId);
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Scanning...';
+
+    try {
+        const r = await fetch('/api/monitor/run_now', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ url })
+        });
+        const data = await r.json();
+        if (resultEl) {
+            resultEl.className = 'tc-result show ' + (data.changes > 0 ? 'warn' : 'ok');
+            if (data.changes > 0) {
+                resultEl.innerHTML = `⚠️ ${data.changes} change(s) detected: ` +
+                    data.change_list.map(c => c.type.replace(/_/g,' ')).join(', ');
+            } else {
+                resultEl.innerHTML = `✅ No changes detected vs baseline.`;
+            }
+        }
+        loadAlerts();
+        loadWatchlist();
+    } catch(e) {
+        if (resultEl) { resultEl.className = 'tc-result show err'; resultEl.textContent = '❌ ' + e.message; }
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Scan Now';
+    }
+}
+
+// ── Alerts ────────────────────────────────────────────────────────────────
+async function loadAlerts() {
+    try {
+        const r = await fetch('/api/monitor/alerts');
+        allAlerts = await r.json();
+        renderAlerts();
+
+        const total = allAlerts.length;
+        const critical = allAlerts.filter(a => a.severity === 'CRITICAL').length;
+        const sent = allAlerts.filter(a => a.sent).length;
+        document.getElementById('st-alerts').textContent = total;
+        document.getElementById('st-critical').textContent = critical;
+        document.getElementById('st-sent').textContent = sent;
+    } catch(e) {
+        document.getElementById('alertsContainer').innerHTML = `<div style="color:#ff2d55;padding:15px;font-size:0.82rem;">Error: ${e.message}</div>`;
+    }
+}
+
+function renderAlerts() {
+    const filter = document.getElementById('alertFilter').value;
+    const alerts = filter ? allAlerts.filter(a => a.severity === filter) : allAlerts;
+    const el = document.getElementById('alertsContainer');
+
+    if (!alerts.length) {
+        el.innerHTML = `<div style="color:#30d158; font-family:var(--font-mono); text-align:center; padding:30px; font-size:0.82rem;">
+            <i class="fa-solid fa-shield-check"></i> &nbsp;No${filter ? ' ' + filter : ''} delta alerts detected yet.
+        </div>`;
+        return;
+    }
+
+    el.innerHTML = `<div style="overflow-x:auto;"><table style="width:100%; border-collapse:collapse;">
+        <thead><tr style="background:rgba(0,0,0,0.3);">
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">SEV</th>
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">CHANGE</th>
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">TARGET</th>
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">NEW VALUE</th>
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">OLD VALUE</th>
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">TIME</th>
+            <th style="padding:9px 12px; text-align:left; color:#64748b; font-size:0.7rem; letter-spacing:1px; border-bottom:1px solid rgba(255,255,255,0.06);">SENT</th>
+        </tr></thead>
+        <tbody>
+        ${alerts.map(a => `<tr class="alert-row">
+            <td><span class="sev-pill p-${a.severity}">${a.severity}</span></td>
+            <td style="font-family:var(--font-mono); color:#e2e8f0; font-size:0.78rem;">${a.type.replace(/_/g,' ')}</td>
+            <td style="color:#94a3b8; font-size:0.78rem; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${a.url}">${a.url}</td>
+            <td style="font-family:var(--font-mono); color:#e2e8f0; font-size:0.78rem;">${a.new || '—'}</td>
+            <td style="font-family:var(--font-mono); color:#64748b; font-size:0.75rem;">${a.old || '—'}</td>
+            <td style="font-family:var(--font-mono); color:#64748b; font-size:0.72rem;">${a.time}</td>
+            <td>${a.sent ? '<span style="color:#30d158;font-size:0.75rem;">✓</span>' : '<span style="color:#64748b;font-size:0.75rem;">—</span>'}</td>
+        </tr>`).join('')}
+        </tbody>
+    </table></div>`;
+}
+
+// ── Ping Nodes ────────────────────────────────────────────────────────────
+function savePingNodes() { localStorage.setItem('pingNodes', JSON.stringify(pingNodes)); }
+
+function renderPingNodes() {
+    const grid = document.getElementById('pingGrid');
+    const noNodes = document.getElementById('noPingNodes');
+    if (!pingNodes.length) { noNodes.style.display = 'block'; return; }
+    noNodes.style.display = 'none';
+    // Remove stale cards
+    grid.querySelectorAll('.ping-card').forEach(c => c.remove());
+    pingNodes.forEach(host => {
+        if (!document.getElementById('pc-' + CSS.escape(host))) {
+            const card = document.createElement('div');
+            card.className = 'ping-card latency-card';
+            card.id = 'pc-' + CSS.escape(host);
+            card.style.cssText = 'border-left:3px solid var(--neon-blue,#00d4ff); text-align:left; position:relative;';
+            card.innerHTML = `
+                <button onclick="removePingNode('${host}')" style="position:absolute;top:6px;right:8px;background:none;border:none;color:rgba(255,255,255,0.15);cursor:pointer;font-size:0.85rem;">✕</button>
+                <div style="font-weight:600;color:#e2e8f0;font-size:0.88rem;margin-bottom:6px;word-break:break-all;">${host}</div>
+                <div class="latency-num" id="lat-${CSS.escape(host)}" style="font-size:1.4rem;">—</div>
+                <div style="font-size:0.7rem;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-top:2px;">Latency (ms)</div>
+                <div id="ip-${CSS.escape(host)}" style="font-family:var(--font-mono);font-size:0.72rem;color:#64748b;margin-top:6px;">—</div>
+                <div id="status-${CSS.escape(host)}" style="font-size:0.72rem;color:#64748b;margin-top:4px;">CHECKING...</div>`;
+            grid.appendChild(card);
+            startPing(host);
+        }
+    });
+}
+
+function addPingNode(host) {
+    host = host.trim();
+    if (!host) return;
+    if (!pingNodes.includes(host)) { pingNodes.push(host); savePingNodes(); }
+    document.getElementById('pingTarget').value = '';
+    renderPingNodes();
+}
+
+function removePingNode(host) {
+    if (pingTimers[host]) clearInterval(pingTimers[host]);
+    pingNodes = pingNodes.filter(h => h !== host);
+    savePingNodes();
+    const card = document.getElementById('pc-' + CSS.escape(host));
+    if (card) card.remove();
+    if (!pingNodes.length) document.getElementById('noPingNodes').style.display = 'block';
+}
+
+function startPing(host) {
+    const tick = async () => {
+        const latEl = document.getElementById('lat-' + CSS.escape(host));
+        const ipEl  = document.getElementById('ip-' + CSS.escape(host));
+        const stEl  = document.getElementById('status-' + CSS.escape(host));
+        const card  = document.getElementById('pc-' + CSS.escape(host));
+        if (!latEl) return;
+        try {
+            const r = await fetch(`/api/ping?host=${encodeURIComponent(host)}`);
+            const d = await r.json();
+            if (d.status === 'success') {
+                latEl.textContent = d.latency;
+                latEl.style.color = d.latency < 50 ? '#30d158' : d.latency < 200 ? '#ffd60a' : '#ff2d55';
+                if (ipEl) ipEl.textContent = d.ip || '—';
+                if (stEl) { stEl.textContent = 'ONLINE'; stEl.style.color = '#30d158'; }
+                if (card)  card.style.borderLeftColor = '#30d158';
+            } else {
+                latEl.textContent = '—';
+                if (stEl) { stEl.textContent = 'OFFLINE'; stEl.style.color = '#ff2d55'; }
+                if (card)  card.style.borderLeftColor = '#ff2d55';
+            }
+        } catch(e) {
+            if (stEl) { stEl.textContent = 'ERROR'; stEl.style.color = '#ff2d55'; }
+        }
+    };
+    tick();
+    pingTimers[host] = setInterval(tick, 5000);
+}
+
+function loadAll() { loadWatchlist(); loadAlerts(); }
+
+function initMonitoring() {
+    loadAll();
+    renderPingNodes();
+    document.getElementById('pingTarget').addEventListener('keydown', e => {
+        if (e.key === 'Enter') addPingNode(e.target.value);
+    });
+    document.getElementById('addUrl').addEventListener('keydown', e => {
+        if (e.key === 'Enter') addTarget();
+    });
+}
+document.addEventListener('DOMContentLoaded', initMonitoring);
+
+</script>
+{% endblock %}

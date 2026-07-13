@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Antivirus & Malware Scanner | CyberScanner{% endblock %}
+
+{% block content %}
+<div class="container-fluid" style="padding: 20px;">
+    <div class="row">
+        <div class="col-md-12">
+            <div class="panel main-panel">
+                <div class="panel-header">
+                    <h2 class="panel-title">
+                        <i class="fa-solid fa-shield-virus" style="color: var(--neon-blue); margin-right: 10px;"></i>
+                        Antivirus & Malware Scanner
+                    </h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 5px;">
+                        Heuristic & Signature-based file analysis for detecting shells, trojans, and malicious scripts.
+                    </p>
+                </div>
+
+                <div class="scan-controls" style="margin-top: 25px; padding: 20px; background: rgba(255,255,255,0.03); border-radius: 8px; border: 1px dashed rgba(59,130,246,0.2);">
+                    <form id="uploadForm" action="/antivirus" method="POST" enctype="multipart/form-data">
+                        <div class="row align-items-center">
+                            <div class="col-md-8">
+                                <label for="fileInput" class="custom-file-upload" style="display: block; width: 100%; padding: 40px; border: 2px dashed rgba(59,130,246,0.3); text-align: center; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; background: rgba(0,0,0,0.2);" id="dropZone">
+                                    <i class="fa-solid fa-cloud-arrow-up" style="font-size: 3rem; color: var(--neon-blue); margin-bottom: 15px;"></i>
+                                    <h4 style="margin: 0; color: #fff;">Drop files or folders here</h4>
+                                    <p style="margin: 5px 0 0 0; color: var(--text-muted);">Click to browse files or select a directory</p>
+                                    <input type="file" id="fileInput" name="files" multiple style="display: none;">
+                                    <input type="file" id="folderInput" name="files" webkitdirectory mozdirectory style="display: none;">
+                                </label>
+                            </div>
+                            <div class="col-md-4">
+                                <div style="display: flex; flex-direction: column; gap: 10px;">
+                                    <button type="button" onclick="document.getElementById('fileInput').click()" class="btn-scan" style="background: rgba(59,130,246,0.1); border: 1px solid var(--neon-blue); width: 100%;">
+                                        <i class="fa-solid fa-file"></i> Select Files
+                                    </button>
+                                    <button type="button" onclick="document.getElementById('folderInput').click()" class="btn-scan" style="background: rgba(168, 85, 247, 0.1); border: 1px solid var(--neon-purple); width: 100%;">
+                                        <i class="fa-solid fa-folder-open"></i> Select Folder
+                                    </button>
+                                    <button type="submit" class="btn-scan" style="margin-top: 10px; height: 60px; font-size: 1.1rem; letter-spacing: 2px;">
+                                        <i class="fa-solid fa-bolt"></i> START SECURITY SCAN
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <div id="scanProgress" style="display: none; margin-top: 30px;">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                        <span id="progressText" style="color: var(--neon-blue); font-family: var(--font-mono); font-size: 0.85rem;">Analysing filesystem...</span>
+                        <span id="percentText" style="color: var(--neon-blue); font-family: var(--font-mono); font-size: 0.85rem;">0%</span>
+                    </div>
+                    <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; overflow: hidden;">
+                        <div id="progressBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple)); box-shadow: 0 0 10px var(--neon-blue); transition: width 0.3s ease;"></div>
+                    </div>
+                </div>
+
+                {% if results %}
+                <div class="results-container" style="margin-top: 40px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                        <h3 style="color: #fff; margin: 0;">Scan Results [ {{ results|length }} Objects Scanned ]</h3>
+                        <div style="display: flex; gap: 15px;">
+                            <span class="badge" style="background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #ef4444; padding: 5px 15px; border-radius: 20px; font-size: 0.8rem;">
+                                {{ results|selectattr("risk_level", "equalto", "HIGH")|list|length }} MALICIOUS
+                            </span>
+                            <span class="badge" style="background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #f59e0b; padding: 5px 15px; border-radius: 20px; font-size: 0.8rem;">
+                                {{ results|selectattr("risk_level", "equalto", "MEDIUM")|list|length }} SUSPICIOUS
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table" style="width: 100%; border-collapse: separate; border-spacing: 0 8px;">
+                            <thead>
+                                <tr style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">
+                                    <th style="padding: 10px; border: none;">File Analysis</th>
+                                    <th style="padding: 10px; border: none;">SHA-256 Hash</th>
+                                    <th style="padding: 10px; border: none;">Size / Entropy</th>
+                                    <th style="padding: 10px; border: none; text-align: center;">Risk Level</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for res in results %}
+                                <tr style="background: rgba(255,255,255,0.02); border-radius: 8px; transition: all 0.2s ease;" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background='rgba(255,255,255,0.02)'">
+                                    <td style="padding: 15px; border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                        <div style="display: flex; align-items: center; gap: 12px;">
+                                            <i class="fa-solid {% if res.risk_level == 'HIGH' %}fa-file-shield text-danger{% elif res.risk_level == 'MEDIUM' %}fa-file-circle-exclamation text-warning{% else %}fa-file-check text-success{% endif %}" style="font-size: 1.2rem;"></i>
+                                            <div>
+                                                <b style="color: #fff; font-size: 0.95rem; display: block;">{{ res.filename }}</b>
+                                                {% if res.findings %}
+                                                <ul style="margin: 5px 0 0 0; padding-left: 15px; font-size: 0.75rem; color: #a1a1aa;">
+                                                    {% for find in res.findings %}
+                                                    <li>{{ find }}</li>
+                                                    {% endfor %}
+                                                </ul>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td style="padding: 15px; border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05); font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">
+                                        {{ res.hash[:16] }}...{{ res.hash[-8:] }}
+                                    </td>
+                                    <td style="padding: 15px; border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; color: #e2e8f0;">
+                                        {{ (res.size / 1024)|round(2) }} KB / <span style="color: var(--neon-purple);">{{ res.entropy }}</span>
+                                    </td>
+                                    <td style="padding: 15px; border-top: 1px solid rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.05); text-align: center;">
+                                        <span class="level risk-{{ res.risk_level.capitalize() if res.risk_level else 'Low' }}" style="padding: 4px 12px; border-radius: 4px; font-weight: bold; font-size: 0.75rem;">
+                                            {{ res.risk_level }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .custom-file-upload:hover {
+        border-color: var(--neon-blue) !important;
+        background: rgba(59,130,246,0.05) !important;
+        box-shadow: 0 0 20px rgba(59,130,246,0.1);
+    }
+    .text-danger { color: #ef4444 !important; }
+    .text-warning { color: #f59e0b !important; }
+    .text-success { color: #10b981 !important; }
+</style>
+
+<script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const uploadForm = document.getElementById('uploadForm');
+
+    ['dragover', 'dragleave', 'drop'].forEach(evt => {
+        dropZone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            if (evt === 'dragover') dropZone.style.borderColor = 'var(--neon-blue)';
+            else dropZone.style.borderColor = 'rgba(59,130,246,0.3)';
+        });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer.files;
+        fileInput.files = files;
+        // visual feedback
+        document.querySelector('#dropZone h4').innerText = files.length + " files selected";
+    });
+
+    fileInput.onchange = () => {
+        document.querySelector('#dropZone h4').innerText = fileInput.files.length + " files selected";
+    };
+
+    uploadForm.onsubmit = () => {
+        document.getElementById('scanProgress').style.display = 'block';
+        let prog = 0;
+        const interval = setInterval(() => {
+            prog += 2;
+            if (prog > 95) clearInterval(interval);
+            document.getElementById('progressBar').style.width = prog + '%';
+            document.getElementById('percentText').innerText = prog + '%';
+        }, 100);
+    };
+</script>
+{% endblock %}

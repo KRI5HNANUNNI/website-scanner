@@ -1,0 +1,389 @@
+{% extends "base.html" %}
+
+{% block title %}Modules & Technologies Dashboard - CyberScan Pro{% endblock %}
+
+{% block content %}
+<style>
+    /* Premium Aesthetic Styling for Modules & Techs Page */
+    .module-card {
+        background: linear-gradient(135deg, rgba(17, 24, 39, 0.7) 0%, rgba(10, 15, 30, 0.85) 100%);
+        border: 1px solid rgba(59, 130, 246, 0.15);
+        border-radius: 12px;
+        padding: 24px;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        backdrop-filter: blur(12px);
+    }
+    
+    .module-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(800px circle at var(--x, 0px) var(--y, 0px), rgba(99, 102, 241, 0.08), transparent 40%);
+        pointer-events: none;
+    }
+
+    .module-card:hover {
+        transform: translateY(-5px);
+        border-color: rgba(99, 102, 241, 0.4);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 15px rgba(99, 102, 241, 0.1);
+    }
+
+    .tech-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        background: rgba(30, 41, 59, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-family: var(--font-mono);
+        color: #94a3b8;
+        transition: all 0.2s ease;
+    }
+
+    .tech-pill:hover {
+        background: rgba(99, 102, 241, 0.1);
+        border-color: rgba(99, 102, 241, 0.3);
+        color: #e2e8f0;
+        transform: scale(1.05);
+    }
+
+    .tech-pill.active {
+        background: rgba(59, 130, 246, 0.15);
+        border-color: rgba(59, 130, 246, 0.4);
+        color: var(--neon-blue);
+    }
+
+    .category-badge {
+        font-size: 0.65rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        padding: 3px 8px;
+        border-radius: 4px;
+        display: inline-block;
+        margin-bottom: 12px;
+        font-family: var(--font-mono);
+    }
+
+    .cat-recon { background: rgba(59, 130, 246, 0.1); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.2); }
+    .cat-exploit { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+    .cat-engine { background: rgba(139, 92, 246, 0.1); color: #c084fc; border: 1px solid rgba(139, 92, 246, 0.2); }
+    .cat-defense { background: rgba(16, 185, 129, 0.1); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.2); }
+
+    .glow-header {
+        font-size: 2.2rem;
+        background: linear-gradient(90deg, #ffffff 0%, #a855f7 50%, #6366f1 100%);
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+    }
+
+    .stats-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 20px;
+        margin-bottom: 35px;
+    }
+
+    .stat-box {
+        background: rgba(15, 23, 42, 0.6);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 10px;
+        padding: 20px;
+        text-align: center;
+        position: relative;
+        backdrop-filter: blur(8px);
+    }
+
+    .stat-val {
+        font-size: 2rem;
+        font-weight: 700;
+        color: #fff;
+        font-family: var(--font-mono);
+        margin-bottom: 5px;
+        background: linear-gradient(180deg, #fff 0%, #94a3b8 100%);
+        background-clip: text;
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+    }
+
+    .stat-label {
+        font-size: 0.78rem;
+        color: #64748b;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+    }
+
+    .tech-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+
+    .tech-card {
+        background: rgba(17, 24, 39, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.05);
+        border-radius: 10px;
+        padding: 20px;
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+        transition: all 0.25s ease;
+    }
+
+    .tech-card:hover {
+        border-color: rgba(168, 85, 247, 0.3);
+        background: rgba(17, 24, 39, 0.75);
+    }
+
+    .tech-icon {
+        width: 48px;
+        height: 48px;
+        border-radius: 8px;
+        background: rgba(168, 85, 247, 0.1);
+        color: #c084fc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.5rem;
+        flex-shrink: 0;
+    }
+</style>
+
+<div style="margin-bottom: 30px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 20px;">
+    <div>
+        <h1 class="glow-header"><i class="fa-solid fa-cubes"></i> System Architecture</h1>
+        <p style="color: #64748b; margin: 6px 0 0 0; font-size: 0.95rem;">An overview of CyberScan Pro's modular backend services and technology integrations.</p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <span class="tech-pill active"><i class="fa-solid fa-circle-check"></i> Connected & Ready</span>
+    </div>
+</div>
+
+<!-- Project Metrics Stats -->
+<div class="stats-container">
+    <div class="stat-box">
+        <div class="stat-val">{{ total_py_modules }}</div>
+        <div class="stat-label">Core Python Modules</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-val" style="background: linear-gradient(180deg, #60a5fa 0%, #3b82f6 100%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">21</div>
+        <div class="stat-label">Interactive UI Templates</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-val" style="background: linear-gradient(180deg, #c084fc 0%, #a855f7 100%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">12+</div>
+        <div class="stat-label">Attack Chain Scenarios</div>
+    </div>
+    <div class="stat-box">
+        <div class="stat-val" style="background: linear-gradient(180deg, #34d399 0%, #10b981 100%); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">100%</div>
+        <div class="stat-label">Asynchronous Execution</div>
+    </div>
+</div>
+
+<h2 style="font-size: 1.4rem; color: #fff; margin-bottom: 20px; font-weight: 600;"><i class="fa-solid fa-boxes-stacked"></i> Backend Modular Blueprint</h2>
+
+<!-- Backend Modules Grid -->
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 24px;">
+    
+    <!-- Reconnaissance Module -->
+    <div class="module-card">
+        <span class="category-badge cat-recon">Reconnaissance</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-fingerprint" style="color: #60a5fa;"></i> Reconnaissance Engine
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Handles domain resolve cache, fast DNS lookups, TLS/SSL cipher suite checks, fast port scanning, subdomain enumeration, and CMS fingerprinting.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">recon.py</span>
+            <span class="tech-pill">dnspython</span>
+            <span class="tech-pill">python-whois</span>
+            <span class="tech-pill">builtwith</span>
+        </div>
+    </div>
+
+    <!-- SQL Injection Module -->
+    <div class="module-card">
+        <span class="category-badge cat-exploit">Vulnerability & Exploit</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-database" style="color: #ef4444;"></i> SQL Injection Scanner
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Advanced UNION-based and boolean-based error and time injection testing engine. Supports automated blind database exfiltration.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">sql_injection_scanner.py</span>
+            <span class="tech-pill">sql_payloads_extended.py</span>
+        </div>
+    </div>
+
+    <!-- XSS Module -->
+    <div class="module-card">
+        <span class="category-badge cat-exploit">Vulnerability & Exploit</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-code" style="color: #ef4444;"></i> XSS Vulnerability Engine
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Scans targets for reflected and stored XSS vulnerabilities by context-aware payload injection and rendering verification.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">xss_scanner.py</span>
+            <span class="tech-pill">beautifulsoup4</span>
+        </div>
+    </div>
+
+    <!-- Proxy Manager Module -->
+    <div class="module-card">
+        <span class="category-badge cat-defense">Defense & Presets</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-network-wired" style="color: #34d399;"></i> Enterprise Proxy Manager
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            SOCKS4, SOCKS5, and HTTP proxy integration. Supports automatic failover, performance metrics scoring, and presets for Tor, Burp, and ZAP.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">proxy_manager.py</span>
+            <span class="tech-pill">PySocks</span>
+        </div>
+    </div>
+
+    <!-- Monitoring Module -->
+    <div class="module-card">
+        <span class="category-badge cat-engine">Orchestration & Daemon</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-clock" style="color: #c084fc;"></i> Monitoring Daemon
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Manages background automation via APScheduler. Calculates target deltas and dispatches alerts directly to Discord or Telegram channels.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">monitor_engine.py</span>
+            <span class="tech-pill">apscheduler</span>
+        </div>
+    </div>
+
+    <!-- Attack Chain Module -->
+    <div class="module-card">
+        <span class="category-badge cat-engine">Orchestration & Daemon</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-link" style="color: #c084fc;"></i> Attack Chain Modeler
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Heuristic engine connecting multi-vulnerability layouts to highlight complex risk chains (e.g. CSRF execution, SQLi database dump, account takeovers).
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">attack_chain_engine.py</span>
+        </div>
+    </div>
+
+    <!-- Topology Builder Module -->
+    <div class="module-card">
+        <span class="category-badge cat-recon">Reconnaissance</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-circle-nodes" style="color: #60a5fa;"></i> Topology Architect
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Converts target information, open ports, resolved subdomains, and vulnerabilities into dynamic Graph layouts compatible with Vis.js.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">topology_builder.py</span>
+        </div>
+    </div>
+
+    <!-- PDF Report Generator Module -->
+    <div class="module-card">
+        <span class="category-badge cat-defense">Defense & Presets</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-file-pdf" style="color: #34d399;"></i> Report Synthesizer
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Compiles target metadata, vulnerability grids, and action items into a clean, print-ready, professional executive document layout.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">report_generator.py</span>
+            <span class="tech-pill">weasyprint</span>
+            <span class="tech-pill">Jinja2</span>
+        </div>
+    </div>
+
+    <!-- Aegis Module -->
+    <div class="module-card">
+        <span class="category-badge cat-defense">Defense & Presets</span>
+        <h3 style="margin: 0 0 8px 0; color: #fff; font-size: 1.15rem; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-shield-halved" style="color: #34d399;"></i> Aegis Defense Shield
+        </h3>
+        <p style="color: #94a3b8; font-size: 0.85rem; line-height: 1.5; margin: 0 0 16px 0;">
+            Proactive security layer that intercepts payload delivery vectors, validates input heuristics, and handles traffic signature analysis.
+        </p>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+            <span class="tech-pill">aegis_engine.py</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- Core Technology Integration Section -->
+<h2 style="font-size: 1.4rem; color: #fff; margin-top: 45px; margin-bottom: 20px; font-weight: 600;"><i class="fa-solid fa-gears"></i> Integrated Tech Stack</h2>
+
+<div class="tech-grid">
+    <!-- Python & Flask -->
+    <div class="tech-card">
+        <div class="tech-icon"><i class="fa-brands fa-python"></i></div>
+        <div>
+            <h4 style="margin: 0 0 4px 0; color: #fff; font-size: 0.95rem;">Flask Backend Core</h4>
+            <p style="color: #64748b; font-size: 0.82rem; line-height: 1.4; margin: 0;">Serves HTTP routing, dynamic API streams, and handles process threading model safely.</p>
+        </div>
+    </div>
+
+    <!-- Gemini GenAI -->
+    <div class="tech-card">
+        <div class="tech-icon" style="background: rgba(139, 92, 246, 0.1); color: #a855f7;"><i class="fa-solid fa-sparkles"></i></div>
+        <div>
+            <h4 style="margin: 0 0 4px 0; color: #fff; font-size: 0.95rem;">Google Gemini GenAI SDK</h4>
+            <p style="color: #64748b; font-size: 0.82rem; line-height: 1.4; margin: 0;">Empowers advanced vulnerability analysis and outputs precise educational fix explanations.</p>
+        </div>
+    </div>
+
+    <!-- VisJS -->
+    <div class="tech-card">
+        <div class="tech-icon" style="background: rgba(59, 130, 246, 0.1); color: #60a5fa;"><i class="fa-solid fa-circle-nodes"></i></div>
+        <div>
+            <h4 style="margin: 0 0 4px 0; color: #fff; font-size: 0.95rem;">Vis.js Visual Network</h4>
+            <p style="color: #64748b; font-size: 0.82rem; line-height: 1.4; margin: 0;">Provides hardware-accelerated HTML5 Canvas visualization for networks and topologies.</p>
+        </div>
+    </div>
+
+    <!-- SQLite -->
+    <div class="tech-card">
+        <div class="tech-icon" style="background: rgba(16, 185, 129, 0.1); color: #34d399;"><i class="fa-solid fa-database"></i></div>
+        <div>
+            <h4 style="margin: 0 0 4px 0; color: #fff; font-size: 0.95rem;">SQLite Embedded Database</h4>
+            <p style="color: #64748b; font-size: 0.82rem; line-height: 1.4; margin: 0;">Maintains fast transaction times for logging scan runs, setting values, and snapshots.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Visual interaction effects for the 3D-like hover lights
+    document.querySelectorAll('.module-card').forEach(card => {
+        card.addEventListener('mousemove', e => {
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            card.style.setProperty('--x', `${x}px`);
+            card.style.setProperty('--y', `${y}px`);
+        });
+    });
+</script>
+{% endblock %}

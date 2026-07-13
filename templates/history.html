@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+
+{% block title %}Database History - Cyber Security Scanner{% endblock %}
+
+{% block content %}
+        <div class="panel">
+            <h2 class="panel-title"><i class="fa-solid fa-database"></i> Scan Database Records</h2>
+            
+            {% if scans %}
+            <div style="display:flex; gap:10px; align-items:center; margin-bottom:1.2rem; flex-wrap:wrap;">
+                <input id="historySearch" type="text" placeholder="Filter by URL, IP, risk level…"
+                    style="flex:1; min-width:200px; background:rgba(255,255,255,0.05); border:1px solid rgba(99,179,255,0.2); color:#f0f4ff; padding:8px 14px; border-radius:6px; font-size:0.88rem; outline:none;"
+                    oninput="filterHistory(this.value)">
+                <select id="riskFilter" onchange="filterHistory(document.getElementById('historySearch').value)"
+                    style="background:rgba(255,255,255,0.05); border:1px solid rgba(99,179,255,0.2); color:#f0f4ff; padding:8px 12px; border-radius:6px; font-size:0.88rem; outline:none;">
+                    <option value="">All Risk Levels</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                    <option value="info">Info</option>
+                </select>
+                <button class="btn-print" onclick="window.print()"><i class="fa-solid fa-print"></i> Print</button>
+            </div>
+            <div id="historyCount" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.8rem;">
+                Showing <span id="visibleCount">{{ scans|length }}</span> of {{ scans|length }} records
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="data-table" id="historyTable">
+                    <thead>
+                        <tr>
+                            <th>SCAN_ID</th>
+                            <th>TARGET_URL</th>
+                            <th>RESOLVED_IP</th>
+                            <th>SEC_PROTOCOL</th>
+                            <th>THREAT_INDEX</th>
+                            <th>TIMESTAMP</th>
+                            <th>ACTIONS</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for scan in scans %}
+                        <tr data-url="{{ scan[1]|lower }}" data-ip="{{ scan[2]|lower }}" data-risk="{{ scan[4]|lower }}" data-date="{{ scan[5]|lower }}">
+                            <td style="color: var(--neon-blue); font-family: var(--font-mono);">#{{ scan[0] }}</td>
+                            <td style="color: #fff; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                                <a href="/?scan_id={{ scan[0] }}" style="color:#fff; text-decoration:none;" title="{{ scan[1] }}">{{ scan[1] }}</a>
+                            </td>
+                            <td style="font-family: var(--font-mono); color: var(--text-muted);">{{ scan[2] }}</td>
+                            <td class="{% if scan[3] == 'Enabled' %}text-success{% else %}text-muted{% endif %}">
+                                {{ scan[3] | upper }}
+                            </td>
+                            <td><span style="font-weight: 600;" class="risk-{{ scan[4] }}">{{ scan[4] | upper }}</span></td>
+                            <td style="font-family: var(--font-mono); font-size: 0.85rem; color: var(--text-muted);">{{ scan[5] }}</td>
+                            <td>
+                                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                                    <a href="/topology/{{ scan[0] }}" title="Asset Topology Graph" style="background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.25); color:var(--neon-blue); padding:4px 9px; border-radius:3px; text-decoration:none; font-size:0.72rem; font-family:var(--font-mono); white-space:nowrap;">
+                                        <i class="fa-solid fa-circle-nodes"></i> TOPO
+                                    </a>
+                                    <a href="/generate_report/{{ scan[0] }}" title="Download PDF Report" style="background:rgba(121,40,202,0.08); border:1px solid rgba(121,40,202,0.25); color:#a855f7; padding:4px 9px; border-radius:3px; text-decoration:none; font-size:0.72rem; font-family:var(--font-mono); white-space:nowrap;">
+                                        <i class="fa-solid fa-file-pdf"></i> PDF
+                                    </a>
+                                    <a href="/generate_report/{{ scan[0] }}?format=html" title="Preview HTML Report" style="background:rgba(255,107,53,0.08); border:1px solid rgba(255,107,53,0.2); color:#ff6b35; padding:4px 9px; border-radius:3px; text-decoration:none; font-size:0.72rem; font-family:var(--font-mono); white-space:nowrap;">
+                                        <i class="fa-solid fa-eye"></i> HTML
+                                    </a>
+                                    <a href="/api/export/{{ scan[0] }}?format=json" title="Export JSON" style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); color:var(--neon-success); padding:4px 9px; border-radius:3px; text-decoration:none; font-size:0.72rem; font-family:var(--font-mono); white-space:nowrap;">
+                                        <i class="fa-solid fa-download"></i> JSON
+                                    </a>
+                                    <a href="/api/export/{{ scan[0] }}?format=csv" title="Export CSV" style="background:rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.25); color:var(--c-yellow); padding:4px 9px; border-radius:3px; text-decoration:none; font-size:0.72rem; font-family:var(--font-mono); white-space:nowrap;">
+                                        <i class="fa-solid fa-table"></i> CSV
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div id="noResultsMsg" style="display:none; text-align:center; padding:2rem; color:var(--text-muted); font-family:var(--font-mono);">
+                [ NO RECORDS MATCH FILTER ]
+            </div>
+            {% else %}
+                <div class="terminal" style="display:flex; align-items:center; justify-content:center; color:rgba(255,255,255,0.1); font-size:1.2rem; height: 150px;">
+                    [ NO DATABASE RECORDS FOUND ]
+                </div>
+            {% endif %}
+        </div>
+
+<script>
+function filterHistory(q) {
+    q = q.toLowerCase().trim();
+    const riskFilter = document.getElementById('riskFilter').value.toLowerCase();
+    const rows = document.querySelectorAll('#historyTable tbody tr');
+    let visible = 0;
+    rows.forEach(row => {
+        const url   = row.dataset.url  || '';
+        const ip    = row.dataset.ip   || '';
+        const risk  = row.dataset.risk || '';
+        const date  = row.dataset.date || '';
+        const matchText = !q || url.includes(q) || ip.includes(q) || risk.includes(q) || date.includes(q);
+        const matchRisk = !riskFilter || risk === riskFilter;
+        const show = matchText && matchRisk;
+        row.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    document.getElementById('visibleCount').textContent = visible;
+    document.getElementById('noResultsMsg').style.display = visible === 0 ? 'block' : 'none';
+}
+</script>
+{% endblock %}

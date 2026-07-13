@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}Hash Generator & Crypto - Cyber Security Scanner{% endblock %}
+
+{% block content %}
+<div class="form-card" style="max-width: 800px; margin: 2rem auto;">
+    <div class="panel" style="border-color: var(--neon-blue);">
+        <h2 class="panel-title" style="color: var(--neon-blue); margin-bottom: 15px;"><i class="fa-solid fa-microchip"></i> Hash Generator & Cryptography Tool</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 5px; margin-bottom: 20px;">Generate cryptographic hashes securely using standard algorithms (MD5, SHA-1, SHA-256).</p>
+
+        <form id="generateForm" method="POST" action="/hash_cracker">
+            <input type="hidden" name="action" value="generate">
+            <label class="form-label">Plaintext String</label>
+            <div class="input-group">
+                <i class="fa-solid fa-pen" style="color: var(--neon-blue);"></i>
+                <input type="text" name="plaintext" placeholder="Type text here..." value="{{ result.plaintext if result and result.action == 'generate' else '' }}" required>
+            </div>
+            
+            <div style="margin-top:15px; margin-bottom:20px;">
+                <label style="color:var(--text-muted); font-size:0.9rem; margin-right:15px;"><input type="radio" name="alg" value="md5" {% if not result or result.alg == 'md5' %}checked{% endif %}> MD5</label>
+                <label style="color:var(--text-muted); font-size:0.9rem; margin-right:15px;"><input type="radio" name="alg" value="sha1" {% if result and result.alg == 'sha1' %}checked{% endif %}> SHA-1</label>
+                <label style="color:var(--text-muted); font-size:0.9rem;"><input type="radio" name="alg" value="sha256" {% if result and result.alg == 'sha256' %}checked{% endif %}> SHA-256</label>
+            </div>
+            
+            <button type="submit" class="btn-scan" style="width: 100%; height: 42px;"><i class="fa-solid fa-microchip"></i> Generate</button>
+        </form>
+        
+        {% if result and result.action == 'generate' %}
+            <div class="terminal" style="margin-top: 20px; min-height: auto; height: auto;">
+                <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:5px;">Generated {{ result.alg|upper }}:</p>
+                <p style="color: var(--neon-success); font-family:var(--font-mono); word-break:break-all; user-select: all;">{{ result.hash }}</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% block extra_scripts %}
+<script>
+window.addEventListener('contentUpdated', function() { if(typeof CyberState !== 'undefined') CyberState.autoHook(); });
+</script>
+{% endblock %}
+{% endblock %}
